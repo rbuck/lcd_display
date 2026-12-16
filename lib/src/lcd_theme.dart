@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'lcd_diagnostics.dart';
 import 'lcd_font.dart';
 import 'lcd_material.dart';
+import 'lcd_optical_raster.dart';
 
 /// Optical appearance independent of the font and readout layout.
 @immutable
@@ -146,17 +147,32 @@ class LcdSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = LcdTheme.of(context);
     final foreground = theme.foreground;
+    final scale = OpticalRasterScale.of(context);
+    // Keep all logical geometry and custom decorations intact. Only the
+    // package's opt-in bitmap wrapper needs the final display scale.
+    Decoration optical(Decoration decoration) =>
+        decoration is OpticalRasterDecoration
+        ? decoration.atScale(scale)
+        : decoration;
     return Stack(
       fit: StackFit.passthrough,
       children: [
         Positioned.fill(
-          child: _layer(theme.surface, theme.diagnostics, foreground: false),
+          child: _layer(
+            optical(theme.surface),
+            theme.diagnostics,
+            foreground: false,
+          ),
         ),
         Padding(padding: padding, child: child),
         if (foreground != null)
           Positioned.fill(
             child: IgnorePointer(
-              child: _layer(foreground, theme.diagnostics, foreground: true),
+              child: _layer(
+                optical(foreground),
+                theme.diagnostics,
+                foreground: true,
+              ),
             ),
           ),
       ],

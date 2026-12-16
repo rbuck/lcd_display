@@ -37,7 +37,7 @@ class _GalleryState extends State<_Gallery> {
 
   /// Returns the selected font preset.
   LcdFont get _font => LcdFonts.all[_fontIndex];
-  LcdLayout? _selected;
+  int _selected = -1;
   bool _photographic = true;
   int _mode = 1;
   int _sample = 0;
@@ -76,10 +76,65 @@ class _GalleryState extends State<_Gallery> {
     _ => '',
   };
 
+  List<LcdAnnunciator> _annunciators() => [
+    for (var i = 0; i < _modes.length; i++)
+      LcdAnnunciator(
+        _modes[i],
+        selected: _mode == i,
+        onTap: () => setState(() => _mode = i),
+      ),
+  ];
+
+  LcdReadout _result() {
+    final sample = _samples[_sample];
+    return LcdReadout(
+      value: _photographic ? sample.$3 : '${sample.$3}${sample.$4}',
+      referenceText: _photographic ? '88' : null,
+      secondary: _photographic ? _fine : null,
+      reserveSecondary: _photographic,
+      unit: 'STOPS',
+    );
+  }
+
+  // This is application-owned geometry, not another library preset.
+  Widget _customLayout() {
+    final sample = _samples[_sample];
+    return LcdCanvas(
+      referenceSize: const Size(600, 300),
+      children: [
+        LcdSlot(
+          rect: const Rect.fromLTWH(16, 12, 568, 44),
+          child: LcdAnnunciatorGroup(
+            arrangement: LcdAnnunciatorArrangement.strip,
+            annunciators: _annunciators(),
+          ),
+        ),
+        LcdSlot(rect: const Rect.fromLTWH(20, 72, 324, 212), child: _result()),
+        const LcdDivider(rect: Rect.fromLTWH(355, 76, 1.4, 204)),
+        LcdSlot(
+          rect: const Rect.fromLTWH(370, 72, 210, 100),
+          child: LcdReadout(
+            value: _input,
+            referenceText: _mode == 3 ? null : '8888',
+            unit: _mode == 3 ? 'STOPS' : 'mm',
+          ),
+        ),
+        const LcdDivider(rect: Rect.fromLTWH(375, 176, 200, 1.4)),
+        LcdSlot(
+          rect: const Rect.fromLTWH(370, 184, 210, 100),
+          child: LcdReadout(
+            value: (sample.$1 + sample.$2).toString(),
+            referenceText: '8888',
+            unit: 'XTNS mm',
+          ),
+        ),
+      ],
+    );
+  }
+
   /// Builds the layout gallery and its example controls.
   @override
   Widget build(BuildContext context) {
-    final sample = _samples[_sample];
     return Scaffold(
       appBar: AppBar(title: const Text('LCD layout showcase')),
       body: SafeArea(
@@ -96,7 +151,7 @@ class _GalleryState extends State<_Gallery> {
               onChanged: (index) => setState(() => _fontIndex = index!),
             ),
             DropdownButton<int>(
-              value: _selected == null ? -1 : _selected!.index,
+              value: _selected,
               isExpanded: true,
               items: [
                 const DropdownMenuItem<int>(
@@ -108,10 +163,12 @@ class _GalleryState extends State<_Gallery> {
                     value: layout.index,
                     child: Text(_titles[layout.index]),
                   ),
+                DropdownMenuItem<int>(
+                  value: LcdLayout.values.length,
+                  child: const Text('Custom layout'),
+                ),
               ],
-              onChanged: (index) => setState(
-                () => _selected = index == -1 ? null : LcdLayout.values[index!],
-              ),
+              onChanged: (index) => setState(() => _selected = index!),
             ),
             const Text('Reading'),
             Wrap(
@@ -141,7 +198,7 @@ class _GalleryState extends State<_Gallery> {
               onChanged: (v) => setState(() => _photographic = v),
             ),
             for (final layout in LcdLayout.values)
-              if (_selected == null || _selected == layout) ...[
+              if (_selected == -1 || _selected == layout.index) ...[
                 const SizedBox(height: 18),
                 Text(
                   _titles[layout.index],
@@ -152,31 +209,28 @@ class _GalleryState extends State<_Gallery> {
                   data: LcdThemeData(font: _font),
                   child: LcdInstrumentLayout(
                     layout: layout,
-                    annunciators: [
-                      for (var i = 0; i < _modes.length; i++)
-                        LcdAnnunciator(
-                          _modes[i],
-                          selected: _mode == i,
-                          onTap: () => setState(() => _mode = i),
-                        ),
-                    ],
+                    annunciators: _annunciators(),
                     input: LcdReadout(
                       value: _input,
                       referenceText: _mode == 3 ? null : '888',
                       unit: _mode == 3 ? 'STOPS' : 'mm',
                     ),
-                    result: LcdReadout(
-                      value: _photographic
-                          ? sample.$3
-                          : '${sample.$3}${sample.$4}',
-                      referenceText: _photographic ? '88' : null,
-                      secondary: _photographic ? _fine : null,
-                      reserveSecondary: _photographic,
-                      unit: 'STOPS',
-                    ),
+                    result: _result(),
                   ),
                 ),
               ],
+            if (_selected == -1 || _selected == LcdLayout.values.length) ...[
+              const SizedBox(height: 18),
+              Text(
+                'Custom layout',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              LcdTheme(
+                data: LcdThemeData(font: _font),
+                child: _customLayout(),
+              ),
+            ],
           ],
         ),
       ),

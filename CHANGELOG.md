@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Add composable reference-coordinate LCD canvases, slots, separators and
+  annunciator groups; retain the five stock instrument arrangements.
+- Rasterize cached optics at the effective display scale, including nested
+  LCD canvases.
+- Reuse measured primary text and cache one stable reference run per readout.
+- Reserve unit-label height and stabilize annunciator metrics on selection.
+- Demonstrate an application-defined three-readout layout.
+
 - Add a material-based theme constructor with cached optics by default.
 - Validate custom independent-bar geometry and the maximum digit width.
 - Document public API contracts and optical cache ownership, and cover

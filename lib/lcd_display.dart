@@ -1,3 +1,5 @@
+export 'src/lcd_annunciator.dart';
+export 'src/lcd_canvas.dart';
 export 'src/lcd_diagnostics.dart';
 export 'src/lcd_font.dart';
 export 'src/lcd_instrument_layout.dart';

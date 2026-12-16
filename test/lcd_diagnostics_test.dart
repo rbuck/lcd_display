@@ -83,6 +83,79 @@ void main() {
     expect(totals.foregroundPaints, 0);
   });
 
+  testWidgets('readout measures each distinct text field only once', (
+    tester,
+  ) async {
+    final diagnostics = LcdDiagnostics();
+    Widget screen(
+      String value,
+      String? reference, {
+      LcdFont font = LcdFonts.flash,
+      double? spacing,
+    }) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: LcdTheme(
+        data: LcdThemeData(diagnostics: diagnostics),
+        child: Center(
+          child: SizedBox(
+            width: 300,
+            height: 100,
+            child: LcdReadout(
+              value: value,
+              referenceText: reference,
+              secondary: '+0.3',
+              font: font,
+              letterSpacing: spacing,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(screen('1234', '8888'));
+    expect(diagnostics.snapshot.runMeasurements, 3);
+    diagnostics.reset();
+    await tester.pumpWidget(screen('4321', '8888'));
+    expect(diagnostics.snapshot.runMeasurements, 2);
+    diagnostics.reset();
+    await tester.pumpWidget(screen('8888', '8888'));
+    expect(diagnostics.snapshot.runMeasurements, 2);
+    diagnostics.reset();
+    await tester.pumpWidget(screen('42', '8888', font: LcdFonts.classic));
+    expect(diagnostics.snapshot.runMeasurements, 3);
+    diagnostics.reset();
+    await tester.pumpWidget(
+      screen('42', '8888', font: LcdFonts.classic, spacing: 2),
+    );
+    expect(diagnostics.snapshot.runMeasurements, 3);
+    diagnostics.reset();
+    await tester.pumpWidget(screen('42', '888'));
+    expect(diagnostics.snapshot.runMeasurements, 3);
+    diagnostics.reset();
+    await tester.pumpWidget(screen('42', null));
+    expect(diagnostics.snapshot.runMeasurements, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('premeasured runs are painted without remeasurement', (
+    tester,
+  ) async {
+    final diagnostics = LcdDiagnostics();
+    final run = LcdRun('123', LcdFonts.classic);
+    final reference = LcdRun('8888', LcdFonts.classic);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: LcdTheme(
+          data: LcdThemeData(diagnostics: diagnostics),
+          child: Center(child: LcdText.measured(run, referenceRun: reference)),
+        ),
+      ),
+    );
+    expect(diagnostics.snapshot.runMeasurements, 0);
+    expect(diagnostics.snapshot.textPaints, greaterThan(0));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('resizing or changing a decoration repaints its layer', (
     tester,
   ) async {

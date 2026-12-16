@@ -8,9 +8,10 @@ import 'lcd_theme.dart';
 
 /// A segmented readout with separately positioned prefix, value and fine value.
 ///
-/// Reserve the prefix or secondary slot to prevent jumps when extinguishing
-/// those fields. The application owns formatting and numeric interpretation.
-class LcdReadout extends StatelessWidget {
+/// Reserve the prefix, secondary or unit slot to prevent jumps when
+/// extinguishing those fields. The application owns formatting and numeric
+/// interpretation.
+class LcdReadout extends StatefulWidget {
   /// Creates a readout with independently configurable display fields.
   const LcdReadout({
     super.key,
@@ -21,6 +22,7 @@ class LcdReadout extends StatelessWidget {
     this.referenceText,
     this.reservePrefix = false,
     this.reserveSecondary = false,
+    this.reserveUnit = false,
     this.secondaryScale = .4,
     this.prefixScale = .42,
     this.verticalGapInSegments = 1,
@@ -55,6 +57,9 @@ class LcdReadout extends StatelessWidget {
   /// Whether to reserve secondary space when it is absent.
   final bool reserveSecondary;
 
+  /// Whether to reserve unit-label height even when the unit is absent.
+  final bool reserveUnit;
+
   /// Secondary digit height relative to the main digit height.
   final double secondaryScale;
 
@@ -79,16 +84,57 @@ class LcdReadout extends StatelessWidget {
   /// Alignment of the primary value inside its reserved slot.
   final Alignment valueAlignment;
 
+  @override
+  State<LcdReadout> createState() => _LcdReadoutState();
+}
+
+class _LcdReadoutState extends State<LcdReadout> {
+  (String, LcdFont, double?)? _referenceKey;
+  LcdRun? _referenceRun;
+
+  // Retain only one representative run per mounted readout. Frequently
+  // changing numeric values never populate a process-wide string cache.
+  LcdRun _reference(LcdRun actual, LcdFont font, LcdThemeData theme) {
+    final text = widget.referenceText;
+    if (text == null) {
+      _referenceKey = null;
+      _referenceRun = null;
+      return actual;
+    }
+    final key = (text, font, widget.letterSpacing);
+    if (key != _referenceKey) {
+      _referenceRun = text == actual.text
+          ? actual
+          : LcdRun(
+              text,
+              font,
+              letterSpacing: widget.letterSpacing,
+              diagnostics: theme.diagnostics,
+            );
+      _referenceKey = key;
+    }
+    return _referenceRun!;
+  }
+
   /// Measures and arranges the readout within available space.
   @override
   Widget build(BuildContext context) {
     final theme = LcdTheme.of(context);
-    final effectiveFont = font ?? theme.font;
-    final hasPrefix = reservePrefix || (prefix?.isNotEmpty ?? false);
-    final hasSecondary = reserveSecondary || (secondary?.isNotEmpty ?? false);
-    final hasUnit = unit?.isNotEmpty ?? false;
+    final reading = widget;
+    final effectiveFont = reading.font ?? theme.font;
+    final hasPrefix =
+        reading.reservePrefix || (reading.prefix?.isNotEmpty ?? false);
+    final hasSecondary =
+        reading.reserveSecondary || (reading.secondary?.isNotEmpty ?? false);
+    final hasUnit = reading.reserveUnit || (reading.unit?.isNotEmpty ?? false);
     final label =
-        semanticLabel ?? [?prefix, value, ?secondary, ?unit].join(' ');
+        reading.semanticLabel ??
+        [
+          ?reading.prefix,
+          reading.value,
+          ?reading.secondary,
+          ?reading.unit,
+        ].join(' ');
     return Semantics(
       label: label,
       excludeSemantics: true,
@@ -105,50 +151,38 @@ class LcdReadout extends StatelessWidget {
           final gapRatio =
               effectiveFont.segmentThickness /
               effectiveFont.height *
-              verticalGapInSegments;
+              reading.verticalGapInSegments;
           final prefixWidth = hasPrefix ? width * .23 : 0.0;
           final bodyWidth = width - prefixWidth;
-          final refRun = LcdRun(
-            referenceText ?? value,
-            effectiveFont,
-            letterSpacing: letterSpacing,
-            diagnostics: theme.diagnostics,
-          );
           final actualRun = LcdRun(
-            value,
+            reading.value,
             effectiveFont,
-            letterSpacing: letterSpacing,
+            letterSpacing: reading.letterSpacing,
             diagnostics: theme.diagnostics,
           );
+          final refRun = _reference(actualRun, effectiveFont, theme);
           final mainRatio =
               math.max(refRun.width, actualRun.width) / effectiveFont.height;
           final maxByWidth = mainRatio > 0 ? bodyWidth / mainRatio : height;
           final mainHeight = math.min(
             maxByWidth,
             (height - unitHeight) /
-                (1 + (hasSecondary ? secondaryScale + gapRatio : 0)),
+                (1 + (hasSecondary ? reading.secondaryScale + gapRatio : 0)),
           );
           final gap = mainHeight * gapRatio;
 
           final contentHeight =
               mainHeight +
-              (hasSecondary ? gap + mainHeight * secondaryScale : 0) +
+              (hasSecondary ? gap + mainHeight * reading.secondaryScale : 0) +
               unitHeight;
 
           // Creates one segmented field without duplicating readout semantics.
-          Widget digits(
-            String content,
-            double h, {
-            String? reference,
-            Alignment alignment = Alignment.center,
-          }) => LcdText(
+          Widget digits(String content, double h) => LcdText(
             content,
             font: effectiveFont,
-            renderer: renderer,
+            renderer: reading.renderer,
             height: h,
-            referenceText: reference,
-            alignment: alignment,
-            letterSpacing: letterSpacing,
+            letterSpacing: reading.letterSpacing,
             excludeSemantics: true,
           );
 
@@ -167,7 +201,10 @@ class LcdReadout extends StatelessWidget {
                         padding: EdgeInsets.only(
                           top: math.max(0.0, (height - contentHeight) / 2),
                         ),
-                        child: digits(prefix ?? '', mainHeight * prefixScale),
+                        child: digits(
+                          reading.prefix ?? '',
+                          mainHeight * reading.prefixScale,
+                        ),
                       ),
                     ),
                   ),
@@ -178,38 +215,44 @@ class LcdReadout extends StatelessWidget {
                       SizedBox(
                         width: bodyWidth,
                         height: mainHeight,
-                        child: digits(
-                          value,
-                          mainHeight,
-                          reference: referenceText,
-                          alignment: valueAlignment,
+                        child: LcdText.measured(
+                          actualRun,
+                          referenceRun: reading.referenceText == null
+                              ? null
+                              : refRun,
+                          renderer: reading.renderer,
+                          height: mainHeight,
+                          alignment: reading.valueAlignment,
+                          excludeSemantics: true,
                         ),
                       ),
                       if (hasSecondary) ...[
                         SizedBox(height: gap),
                         SizedBox(
                           width: bodyWidth,
-                          height: mainHeight * secondaryScale,
+                          height: mainHeight * reading.secondaryScale,
                           child: digits(
-                            secondary ?? '',
-                            mainHeight * secondaryScale,
+                            reading.secondary ?? '',
+                            mainHeight * reading.secondaryScale,
                           ),
                         ),
                       ],
                       if (hasUnit)
                         SizedBox(
                           height: unitHeight,
-                          child: Center(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                unit!,
-                                style: theme.labelStyle.copyWith(
-                                  color: theme.activeColor,
+                          child: reading.unit == null || reading.unit!.isEmpty
+                              ? null
+                              : Center(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      reading.unit!,
+                                      style: theme.labelStyle.copyWith(
+                                        color: theme.activeColor,
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                          ),
                         ),
                     ],
                   ),

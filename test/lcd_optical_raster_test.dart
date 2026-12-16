@@ -247,6 +247,85 @@ void main() {
     },
   );
 
+  test(
+    'reference canvas rasterizes at its displayed device dimensions',
+    () async {
+      const material = LcdMaterial(edgeShadow: .64);
+      final decoration = material.cachedForeground! as OpticalRasterDecoration;
+      const config = ImageConfiguration(
+        size: Size(689, 324),
+        devicePixelRatio: 3,
+      );
+      final initial = LcdMaterial.rasterStats;
+      final full = decoration.createBoxPainter();
+      final ready = Completer<void>();
+      final scaled = decoration.atScale(.5).createBoxPainter(() {
+        if (!ready.isCompleted) ready.complete();
+      });
+      try {
+        // The unscaled reference exceeds the 2048-pixel width limit.
+        _record(full, config);
+        expect(LcdMaterial.rasterStats, initial);
+
+        // The same vector geometry fits the budget at half display scale.
+        await _recordAndWait(scaled, config, ready);
+        final result = LcdMaterial.rasterStats;
+        expect(result.builds - initial.builds, 1);
+        expect(result.completed - initial.completed, 1);
+        expect(result.bytes - initial.bytes, 1034 * 486 * 4);
+      } finally {
+        full.dispose();
+        scaled.dispose();
+      }
+    },
+  );
+
+  testWidgets('nested canvases pass cumulative scale to optical layers', (
+    tester,
+  ) async {
+    // A deliberately high device density keeps this widget test on the
+    // vector fallback. The separate image test above exercises generation.
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: MediaQuery(
+          data: const MediaQueryData(devicePixelRatio: 128),
+          child: Center(
+            child: SizedBox(
+              width: 344.5,
+              height: 202,
+              child: LcdTheme(
+                data: LcdThemeData.material(
+                  material: const LcdMaterial(edgeShadow: .65),
+                ),
+                child: const LcdCanvas(
+                  referenceSize: Size(689, 324),
+                  showSurface: false,
+                  children: [
+                    LcdSlot(
+                      rect: Rect.fromLTWH(20, 20, 100, 50),
+                      child: LcdCanvas(
+                        referenceSize: Size(200, 100),
+                        children: [],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final decoration = tester
+        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+        .map((box) => box.decoration)
+        .whereType<OpticalRasterDecoration>()
+        .single;
+    expect(decoration.rasterScale, .25);
+    expect(tester.takeException(), isNull);
+  });
+
   test('empty optics bypass the cache, subpixel optics round up', () async {
     const material = LcdMaterial(edgeShadow: .63);
     const empty = ImageConfiguration(size: Size.zero, devicePixelRatio: 2);

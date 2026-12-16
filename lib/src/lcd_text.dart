@@ -54,11 +54,34 @@ class LcdRun {
       width += glyph.width;
       previous = character;
     }
-    return LcdRun._(List.unmodifiable(placements), width, font.height);
+    return LcdRun._(
+      text,
+      font,
+      letterSpacing,
+      List.unmodifiable(placements),
+      width,
+      font.height,
+    );
   }
 
   /// Stores the measured run and immutable placements.
-  const LcdRun._(this.glyphs, this.width, this.height);
+  const LcdRun._(
+    this.text,
+    this.font,
+    this.letterSpacing,
+    this.glyphs,
+    this.width,
+    this.height,
+  );
+
+  /// Original text from which these immutable placements were measured.
+  final String text;
+
+  /// Font used to measure this run.
+  final LcdFont font;
+
+  /// Explicit clearance override; null uses the font's default.
+  final double? letterSpacing;
 
   /// Glyph placements in text order.
   final List<LcdPlacedGlyph> glyphs;
@@ -136,7 +159,41 @@ class LcdText extends StatelessWidget {
     this.excludeSemantics = false,
   }) : assert(height >= 0),
        assert(width == null || width >= 0),
-       assert(letterSpacing == null || letterSpacing >= 0);
+       assert(letterSpacing == null || letterSpacing >= 0),
+       _measuredRun = null,
+       _measuredReference = null;
+
+  /// Paints already measured geometry without measuring it again.
+  ///
+  /// Both runs must use the same font and letter spacing. Font geometry is
+  /// taken from the runs; the inherited theme still controls optical colors.
+  LcdText.measured(
+    LcdRun run, {
+    super.key,
+    LcdRun? referenceRun,
+    this.renderer = const SegmentLcdRenderer(),
+    this.height = 72,
+    this.width,
+    this.alignment = Alignment.center,
+    this.semanticLabel,
+    this.excludeSemantics = false,
+  }) : value = run.text,
+       referenceText = referenceRun?.text,
+       font = run.font,
+       letterSpacing = run.letterSpacing,
+       _measuredRun = run,
+       _measuredReference = referenceRun,
+       assert(height >= 0),
+       assert(width == null || width >= 0),
+       assert(
+         referenceRun == null ||
+             (referenceRun.font == run.font &&
+                 (referenceRun.letterSpacing ?? run.font.segmentThickness) ==
+                     (run.letterSpacing ?? run.font.segmentThickness)),
+       );
+
+  final LcdRun? _measuredRun;
+  final LcdRun? _measuredReference;
 
   /// Text to render as LCD glyphs.
   final String value;
@@ -173,23 +230,25 @@ class LcdText extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = LcdTheme.of(context);
     final effectiveFont = font ?? theme.font;
-    final run = LcdRun(
-      value,
-      effectiveFont,
-      letterSpacing: letterSpacing,
-      diagnostics: theme.diagnostics,
-    );
-    final reserve = referenceText == null
-        ? run.width
-        : math.max(
-            run.width,
-            LcdRun(
-              referenceText!,
-              effectiveFont,
-              letterSpacing: letterSpacing,
-              diagnostics: theme.diagnostics,
-            ).width,
-          );
+    final run =
+        _measuredRun ??
+        LcdRun(
+          value,
+          effectiveFont,
+          letterSpacing: letterSpacing,
+          diagnostics: theme.diagnostics,
+        );
+    final reference =
+        _measuredReference ??
+        (referenceText == null || referenceText == value
+            ? run
+            : LcdRun(
+                referenceText!,
+                effectiveFont,
+                letterSpacing: letterSpacing,
+                diagnostics: theme.diagnostics,
+              ));
+    final reserve = math.max(run.width, reference.width);
     final paint = SizedBox(
       width: width ?? reserve / run.height * height,
       height: height,

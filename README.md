@@ -298,8 +298,8 @@ their values.
 
 ### Reserved fields
 
-Use `reservePrefix` and `reserveSecondary` to retain field positions when
-their contents are blank.
+Use `reservePrefix`, `reserveSecondary` and `reserveUnit` to retain field
+positions when their contents are blank.
 
 The secondary field defaults to 40% of the primary character height,
 with a vertical clearance of one primary segment thickness.
@@ -350,8 +350,60 @@ Five built-in layouts are available:
 Use `showSurface: false` when incorporating an instrument layout into an
 existing faceplate or application-defined display surface.
 
-These layouts are optional. Applications can also arrange `LcdText`
-and `LcdReadout` independently using ordinary Flutter layout widgets.
+### Application-defined layouts
+
+The five presets are built from reusable reference-coordinate primitives.
+For a custom screen, choose an arbitrary reference size and arrange any
+number of widgets with `LcdCanvas`, `LcdSlot` and `LcdDivider`.
+
+```dart
+LcdCanvas(
+  referenceSize: const Size(600, 280),
+  children: [
+    LcdSlot(
+      rect: const Rect.fromLTWH(16, 10, 568, 44),
+      child: LcdAnnunciatorGroup(
+        arrangement: LcdAnnunciatorArrangement.strip,
+        annunciators: [
+          const LcdAnnunciator('LENS'),
+          LcdAnnunciator('DRAW', selected: true, onTap: onDraw),
+          const LcdAnnunciator('XTNS'),
+        ],
+      ),
+    ),
+    const LcdSlot(
+      rect: Rect.fromLTWH(20, 60, 290, 200),
+      child: LcdReadout(value: '1', secondary: '+0.3', unit: 'STOPS'),
+    ),
+    const LcdDivider(rect: Rect.fromLTWH(320, 65, 1.4, 190)),
+    const LcdSlot(
+      rect: Rect.fromLTWH(335, 60, 245, 95),
+      child: LcdReadout(value: '75', unit: 'mm'),
+    ),
+    const LcdSlot(
+      rect: Rect.fromLTWH(335, 165, 245, 95),
+      child: LcdReadout(value: '225', unit: 'mm'),
+    ),
+  ],
+)
+```
+
+The canvas uniformly fits available space without stretching the glyphs.
+Reference rectangles use the top-left origin; all coordinates, sizes and
+divider thicknesses are in reference units. The entire layout has one
+themed optical surface; set `showSurface: false` for an existing faceplate.
+Pass the canvas normal Flutter layout constraints (not an intrinsic-size
+measurement). The reference size must be finite and positive.
+
+`LcdAnnunciatorGroup` also works independently in a bounded Flutter layout.
+Its column, strip and cluster arrangements retain label order, and the
+cluster supports a configurable column count. Annunciators reserve the
+larger of their normal and bold text metrics so selection does not shift
+neighboring fields. Applications own all selection state and callbacks.
+
+For flexible or adaptive layouts that do not need a fixed reference grid,
+combine ordinary Flutter layout widgets with `LcdSurface`, `LcdText`,
+`LcdReadout` and individual annunciator labels.
 
 ## Appearance and rendering
 
@@ -439,8 +491,12 @@ final theme = LcdThemeData(
 ```
 
 The bitmaps are generated on demand from the same material decorations.
-Identical material, logical size, device pixel ratio and image configuration
-share a bitmap through Flutter's existing image cache. The grain, substrate
+Identical material, logical size, device pixel ratio, displayed bitmap
+dimensions and image configuration share a bitmap through Flutter's
+existing image cache. Inside an LCD canvas the bitmap dimensions use the
+actual uniform display scale, including nested canvases; the original
+logical decoration geometry and asset-resolution selection are preserved.
+External transforms outside these canvases are not tracked. The grain, substrate
 gradient and border form one bitmap; the edge shadow and glass reflection
 form a second transparent bitmap above the digits. Simple untextured
 substrates and reflection-only foregrounds retain their original vector
@@ -492,6 +548,13 @@ counters and connected glyph geometry without introducing seams.
 The package is designed for applications with frequently changing
 numerical displays, including rotary-controlled instruments, calculators,
 and timers.
+
+Each readout measures its primary run once and passes the same run to
+`LcdText.measured`. A mounted readout retains only its most recent reference
+run, invalidated by reference text, font or clearance changes. There is no
+unbounded cache of changing numeric strings. In a warmed readout with a
+fixed reference and a secondary value, two text-run measurements per update
+replace the previous five.
 
 The rendering architecture separates reusable geometry from changing
 display content:
@@ -570,6 +633,7 @@ photographic equipment or perform exposure calculations.
 The `layout_showcase` example demonstrates:
 
 - All five instrument layouts.
+- An application-owned reference canvas with three readouts.
 - Mode annunciator selection.
 - Fractional and decimal presentation.
 - Independent input and result fields.

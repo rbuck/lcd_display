@@ -3,6 +3,32 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show SynchronousFuture, VoidCallback;
 import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart' show BuildContext, InheritedWidget;
+
+/// Carries the cumulative uniform reference-canvas scale to optical surfaces.
+///
+/// This is separate from device pixel ratio: asset resolution and the
+/// original logical decoration geometry remain unchanged.
+class OpticalRasterScale extends InheritedWidget {
+  /// Supplies the effective scale for descendant optical surfaces.
+  const OpticalRasterScale({
+    super.key,
+    required this.scale,
+    required super.child,
+  });
+
+  /// Logical reference units to displayed logical pixels.
+  final double scale;
+
+  /// Returns the enclosing canvas scale, or one outside a canvas.
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<OpticalRasterScale>()?.scale ??
+      1.0;
+
+  @override
+  bool updateShouldNotify(OpticalRasterScale oldWidget) =>
+      oldWidget.scale != scale;
+}
 
 /// Internal, opt-in bitmap wrapper for the package's static optical layers.
 ///
@@ -10,10 +36,18 @@ import 'package:flutter/painting.dart';
 /// painter holds only its own stream listener and ImageInfo reference.
 class OpticalRasterDecoration extends Decoration {
   /// Wraps a static, structurally comparable decoration.
-  const OpticalRasterDecoration(this.delegate);
+  const OpticalRasterDecoration(this.delegate, {this.rasterScale = 1});
 
   /// Original vector decoration used for rasterization and fallback.
   final Decoration delegate;
+
+  /// Uniform display scale applied only to the bitmap dimensions.
+  final double rasterScale;
+
+  /// Selects the appropriate raster scale without changing the vector geometry.
+  OpticalRasterDecoration atScale(double scale) => scale == rasterScale
+      ? this
+      : OpticalRasterDecoration(delegate, rasterScale: scale);
 
   static int _requests = 0;
   static int _builds = 0;
@@ -36,14 +70,17 @@ class OpticalRasterDecoration extends Decoration {
 
   @override
   BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
-      _OpticalRasterPainter(delegate, onChanged);
+      _OpticalRasterPainter(delegate, rasterScale, onChanged);
 
   @override
   bool operator ==(Object other) =>
-      other is OpticalRasterDecoration && delegate == other.delegate;
+      other is OpticalRasterDecoration &&
+      delegate == other.delegate &&
+      rasterScale == other.rasterScale;
 
   @override
-  int get hashCode => Object.hash(OpticalRasterDecoration, delegate);
+  int get hashCode =>
+      Object.hash(OpticalRasterDecoration, delegate, rasterScale);
 }
 
 // Configuration includes logical size, device pixel ratio, bundle, locale,
@@ -55,14 +92,18 @@ typedef _RasterKey = ({
   int height,
 });
 
-_RasterKey? _key(Decoration decoration, ImageConfiguration configuration) {
+_RasterKey? _key(
+  Decoration decoration,
+  ImageConfiguration configuration,
+  double rasterScale,
+) {
   final size = configuration.size;
   final dpr = configuration.devicePixelRatio ?? 1.0;
   if (size == null || size.isEmpty || !size.isFinite || dpr <= 0) {
     return null;
   }
-  final w = size.width * dpr;
-  final h = size.height * dpr;
+  final w = size.width * dpr * rasterScale;
+  final h = size.height * dpr * rasterScale;
   // Avoid allocating large offscreen render targets. Keep the vector fallback
   // for oversized panels rather than silently lowering their resolution.
   if (!w.isFinite || !h.isFinite || w <= 0 || h <= 0 || w > 2048 || h > 2048) {
@@ -156,9 +197,10 @@ class _OpticalRasterProvider extends ImageProvider<_RasterKey> {
 }
 
 class _OpticalRasterPainter extends BoxPainter {
-  _OpticalRasterPainter(this.delegate, super.onChanged);
+  _OpticalRasterPainter(this.delegate, this.rasterScale, super.onChanged);
 
   final Decoration delegate;
+  final double rasterScale;
   _RasterKey? _currentKey;
   ImageStream? _stream;
   ImageStreamListener? _listener;
@@ -207,7 +249,7 @@ class _OpticalRasterPainter extends BoxPainter {
 
   @override
   void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
-    final key = _key(delegate, configuration);
+    final key = _key(delegate, configuration, rasterScale);
     if (key != _currentKey) _resolve(key);
     final image = _image?.image;
     if (image != null) {

@@ -6,6 +6,15 @@ import 'lcd_font.dart';
 import 'lcd_text.dart';
 import 'lcd_theme.dart';
 
+/// Placement of the secondary segmented value relative to the primary value.
+enum LcdSecondaryPlacement {
+  /// On a separate line below the primary value.
+  below,
+
+  /// To the right of the primary value, aligned at the bottom of the digits.
+  trailing,
+}
+
 /// A segmented readout with separately positioned prefix, value and fine value.
 ///
 /// Reserve the prefix, secondary or unit slot to prevent jumps when
@@ -20,6 +29,8 @@ class LcdReadout extends StatefulWidget {
     this.secondary,
     this.unit,
     this.referenceText,
+    this.secondaryReferenceText,
+    this.secondaryPlacement = LcdSecondaryPlacement.below,
     this.reservePrefix = false,
     this.reserveSecondary = false,
     this.reserveUnit = false,
@@ -51,6 +62,15 @@ class LcdReadout extends StatefulWidget {
   /// Reference value used to reserve primary digit width.
   final String? referenceText;
 
+  /// Representative maximum width of the secondary value.
+  ///
+  /// For a reserved trailing field, null defaults to '+8.8'. Supply a
+  /// representative string for other formats. Wider values can reduce scale.
+  final String? secondaryReferenceText;
+
+  /// Arrangement of the optional secondary reading.
+  final LcdSecondaryPlacement secondaryPlacement;
+
   /// Whether to reserve prefix space when it is absent.
   final bool reservePrefix;
 
@@ -66,7 +86,9 @@ class LcdReadout extends StatefulWidget {
   /// Prefix digit height relative to the main digit height.
   final double prefixScale;
 
-  /// Vertical field gap in multiples of segment thickness.
+  /// Gap between the primary and secondary fields in primary segment widths.
+  /// Horizontal for trailing placement, vertical for below placement.
+  /// The original parameter name is retained for compatibility.
   final double verticalGapInSegments;
 
   /// Optional interdigit clearance override in font units.
@@ -88,33 +110,36 @@ class LcdReadout extends StatefulWidget {
   State<LcdReadout> createState() => _LcdReadoutState();
 }
 
-class _LcdReadoutState extends State<LcdReadout> {
-  (String, LcdFont, double?)? _referenceKey;
-  LcdRun? _referenceRun;
+// A bounded, per-field reference cache. Never accumulates changing readings.
+class _ReferenceRunCache {
+  (String, LcdFont, double?)? _key;
+  LcdRun? _run;
 
-  // Retain only one representative run per mounted readout. Frequently
-  // changing numeric values never populate a process-wide string cache.
-  LcdRun _reference(LcdRun actual, LcdFont font, LcdThemeData theme) {
-    final text = widget.referenceText;
+  LcdRun resolve(String? text, LcdRun actual, LcdThemeData theme) {
     if (text == null) {
-      _referenceKey = null;
-      _referenceRun = null;
+      _key = null;
+      _run = null;
       return actual;
     }
-    final key = (text, font, widget.letterSpacing);
-    if (key != _referenceKey) {
-      _referenceRun = text == actual.text
+    final key = (text, actual.font, actual.letterSpacing);
+    if (key != _key) {
+      _run = text == actual.text
           ? actual
           : LcdRun(
               text,
-              font,
-              letterSpacing: widget.letterSpacing,
+              actual.font,
+              letterSpacing: actual.letterSpacing,
               diagnostics: theme.diagnostics,
             );
-      _referenceKey = key;
+      _key = key;
     }
-    return _referenceRun!;
+    return _run!;
   }
+}
+
+class _LcdReadoutState extends State<LcdReadout> {
+  final _primaryReference = _ReferenceRunCache();
+  final _secondaryReference = _ReferenceRunCache();
 
   /// Measures and arranges the readout within available space.
   @override
@@ -160,21 +185,74 @@ class _LcdReadoutState extends State<LcdReadout> {
             letterSpacing: reading.letterSpacing,
             diagnostics: theme.diagnostics,
           );
-          final refRun = _reference(actualRun, effectiveFont, theme);
+          final refRun = _primaryReference.resolve(
+            reading.referenceText,
+            actualRun,
+            theme,
+          );
+          final trailing =
+              hasSecondary &&
+              reading.secondaryPlacement == LcdSecondaryPlacement.trailing;
+          final below = hasSecondary && !trailing;
+          final secondaryText =
+              reading.secondaryReferenceText ??
+              (trailing && reading.reserveSecondary ? '+8.8' : null);
+          final secondaryRun = hasSecondary
+              ? LcdRun(
+                  reading.secondary ?? '',
+                  effectiveFont,
+                  letterSpacing: reading.letterSpacing,
+                  diagnostics: theme.diagnostics,
+                )
+              : null;
+          final secondaryRef = secondaryRun == null
+              ? null
+              : _secondaryReference.resolve(secondaryText, secondaryRun, theme);
           final mainRatio =
               math.max(refRun.width, actualRun.width) / effectiveFont.height;
-          final maxByWidth = mainRatio > 0 ? bodyWidth / mainRatio : height;
+          final secondaryRatio = secondaryRun == null
+              ? 0.0
+              : math.max(secondaryRun.width, secondaryRef!.width) /
+                    effectiveFont.height *
+                    reading.secondaryScale;
+          final widthRatio =
+              mainRatio + (trailing ? gapRatio + secondaryRatio : 0);
+          final maxByWidth = widthRatio > 0 ? bodyWidth / widthRatio : height;
           final mainHeight = math.min(
             maxByWidth,
             (height - unitHeight) /
-                (1 + (hasSecondary ? reading.secondaryScale + gapRatio : 0)),
+                (1 + (below ? reading.secondaryScale + gapRatio : 0)),
           );
           final gap = mainHeight * gapRatio;
+          final secondaryHeight = mainHeight * reading.secondaryScale;
 
           final contentHeight =
-              mainHeight +
-              (hasSecondary ? gap + mainHeight * reading.secondaryScale : 0) +
-              unitHeight;
+              mainHeight + (below ? gap + secondaryHeight : 0) + unitHeight;
+
+          Widget primaryField(double fieldWidth) => SizedBox(
+            width: fieldWidth,
+            height: mainHeight,
+            child: LcdText.measured(
+              actualRun,
+              referenceRun: reading.referenceText == null ? null : refRun,
+              renderer: reading.renderer,
+              height: mainHeight,
+              alignment: reading.valueAlignment,
+              excludeSemantics: true,
+            ),
+          );
+
+          Widget secondaryField(double fieldWidth) => SizedBox(
+            width: fieldWidth,
+            height: secondaryHeight,
+            child: LcdText.measured(
+              secondaryRun!,
+              referenceRun: secondaryText == null ? null : secondaryRef,
+              renderer: reading.renderer,
+              height: secondaryHeight,
+              excludeSemantics: true,
+            ),
+          );
 
           // Creates one segmented field without duplicating readout semantics.
           Widget digits(String content, double h) => LcdText(
@@ -212,30 +290,22 @@ class _LcdReadoutState extends State<LcdReadout> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      SizedBox(
-                        width: bodyWidth,
-                        height: mainHeight,
-                        child: LcdText.measured(
-                          actualRun,
-                          referenceRun: reading.referenceText == null
-                              ? null
-                              : refRun,
-                          renderer: reading.renderer,
-                          height: mainHeight,
-                          alignment: reading.valueAlignment,
-                          excludeSemantics: true,
-                        ),
-                      ),
-                      if (hasSecondary) ...[
+                      if (trailing)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          textDirection: TextDirection.ltr,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            primaryField(mainHeight * mainRatio),
+                            SizedBox(width: gap),
+                            secondaryField(mainHeight * secondaryRatio),
+                          ],
+                        )
+                      else
+                        primaryField(bodyWidth),
+                      if (below) ...[
                         SizedBox(height: gap),
-                        SizedBox(
-                          width: bodyWidth,
-                          height: mainHeight * reading.secondaryScale,
-                          child: digits(
-                            reading.secondary ?? '',
-                            mainHeight * reading.secondaryScale,
-                          ),
-                        ),
+                        secondaryField(bodyWidth),
                       ],
                       if (hasUnit)
                         SizedBox(

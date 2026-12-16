@@ -302,7 +302,27 @@ Use `reservePrefix`, `reserveSecondary` and `reserveUnit` to retain field
 positions when their contents are blank.
 
 The secondary field defaults to 40% of the primary character height,
-with a vertical clearance of one primary segment thickness.
+with a clearance of one primary segment thickness. It appears below the
+primary value by default, or to its right with a shared digit baseline:
+
+```dart
+const LcdReadout(
+  value: '13',
+  referenceText: '88',
+  secondary: '+0.3',
+  secondaryPlacement: LcdSecondaryPlacement.trailing,
+  reserveSecondary: true,
+  unit: 'STOPS',
+)
+```
+
+In trailing placement, both fields participate in fitting and the unit is
+centered under the combined body. For a reserved trailing field,
+`secondaryReferenceText` defaults to `'+8.8'`; specify a representative
+string for other formats. As with the primary reference, wider values
+may reduce the scale. Turning the secondary field off within the reserved
+width does not move the primary field. The legacy `verticalGapInSegments`
+parameter controls the gap in either direction.
 
 Use `referenceText` to reserve space for a representative maximum-width
 value. This keeps the primary digit height consistent across shorter
@@ -323,6 +343,9 @@ The package supports both fractional notation and decimal presentation:
 | Signed decimal | `+0.3` |
 | Mixed fraction | `13⅓` |
 
+The composed fraction slash uses the scaled fractional numeral's nominal
+stroke weight, rather than that of a full-size reciprocal slash.
+
 The consuming application remains responsible for selecting the appropriate
 notation and preserving the underlying numerical precision.
 
@@ -335,7 +358,13 @@ as `+0.3` while retaining the exact fractional value in its application model.
 mode annunciators.
 
 The widget accepts arbitrary input and result widgets and scales a
-689 × 324 reference canvas uniformly.
+689 × 324 reference canvas uniformly. All five presets share 24-unit
+horizontal margins, 12-unit vertical margins, 8-unit field gutters and a
+1.4-unit divider. The remaining extents are derived from proportional
+partitions, computed once rather than on every rebuild. The showcase
+chooses trailing secondary placement for Classic and Stacked; the
+application retains control of readout placement because stock layouts
+accept arbitrary widgets.
 
 Five built-in layouts are available:
 
@@ -551,7 +580,7 @@ and timers.
 
 Each readout measures its primary run once and passes the same run to
 `LcdText.measured`. A mounted readout retains only its most recent reference
-run, invalidated by reference text, font or clearance changes. There is no
+run per field, invalidated by reference text, font or clearance changes. There is no
 unbounded cache of changing numeric strings. In a warmed readout with a
 fixed reference and a secondary value, two text-run measurements per update
 replace the previous five.

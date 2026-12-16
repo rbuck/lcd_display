@@ -70,6 +70,94 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('trailing digits share a baseline and combined unit center', (
+    tester,
+  ) async {
+    for (final font in LcdFonts.all) {
+      await tester.pumpWidget(
+        host(
+          LcdReadout(
+            value: '13',
+            secondary: '+0.3',
+            secondaryPlacement: LcdSecondaryPlacement.trailing,
+            unit: 'STOPS',
+            font: font,
+          ),
+        ),
+      );
+      final primary = tester.getRect(readout('13'));
+      final secondary = tester.getRect(readout('+0.3'));
+      final combined = primary.expandToInclude(secondary);
+      expect(primary.bottom, closeTo(secondary.bottom, 1e-8));
+      expect(secondary.height, closeTo(primary.height * .4, 1e-8));
+      expect(
+        secondary.left - primary.right,
+        closeTo(primary.height * font.segmentThickness / font.height, 1e-8),
+      );
+      expect(
+        tester.getCenter(find.text('STOPS')).dx,
+        closeTo(combined.center.dx, 1e-8),
+      );
+      expect(tester.takeException(), isNull, reason: font.name);
+    }
+  });
+
+  testWidgets('reserved trailing field remains stable when extinguished', (
+    tester,
+  ) async {
+    Widget frame(String value, String? secondary) => host(
+      LcdReadout(
+        value: value,
+        referenceText: '88',
+        secondary: secondary,
+        secondaryPlacement: LcdSecondaryPlacement.trailing,
+        reserveSecondary: true,
+        reserveUnit: true,
+        unit: 'STOPS',
+      ),
+    );
+    // Start blank so the reservation cannot depend on a previous value.
+    await tester.pumpWidget(frame('1', null));
+    final primary = tester.getRect(readout('1'));
+    final blank = tester.getRect(readout(''));
+    await tester.pumpWidget(frame('13', '+0.3'));
+    expect(tester.getRect(readout('13')), primary);
+    expect(tester.getRect(readout('+0.3')), blank);
+    await tester.pumpWidget(frame('2', null));
+    expect(tester.getRect(readout('2')), primary);
+    expect(tester.getRect(readout('')), blank);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('trailing field fits oversized values in narrow slots', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        const Center(
+          child: SizedBox(
+            width: 80,
+            height: 35,
+            child: LcdReadout(
+              value: '123456',
+              secondary: '+123.456',
+              secondaryReferenceText: '+8.8',
+              secondaryPlacement: LcdSecondaryPlacement.trailing,
+              prefix: '1/',
+              unit: 's',
+            ),
+          ),
+        ),
+      ),
+    );
+    final primary = tester.getRect(readout('123456'));
+    final secondary = tester.getRect(readout('+123.456'));
+    expect(primary.bottom, closeTo(secondary.bottom, 1e-8));
+    expect(primary.right, lessThan(secondary.left));
+    expect(primary.expandToInclude(secondary).width, lessThanOrEqualTo(80));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('unit reservation keeps the primary digit slot stable', (
     tester,
   ) async {
@@ -136,18 +224,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('stock layouts preserve the calibrated slot geometry', (
+  testWidgets('stock layouts share margins, gutters and divider guides', (
     tester,
   ) async {
     const input = ValueKey('input');
     const result = ValueKey('result');
-    const slots = [
-      (Rect.fromLTWH(171, 172, 347, 144), Rect.fromLTWH(30, 10, 629, 144)),
-      (Rect.fromLTWH(148, 32, 233, 260), Rect.fromLTWH(405, 32, 255, 260)),
-      (Rect.fromLTWH(160, 170, 500, 144), Rect.fromLTWH(160, 10, 500, 144)),
-      (Rect.fromLTWH(20, 76, 314, 228), Rect.fromLTWH(355, 76, 314, 228)),
-      (Rect.fromLTWH(20, 20, 306, 198), Rect.fromLTWH(353, 24, 318, 276)),
-    ];
+    final canvas = Offset.zero & LcdInstrumentLayout.referenceSize;
     for (final layout in LcdLayout.values) {
       await tester.pumpWidget(
         host(
@@ -160,12 +242,62 @@ void main() {
         ),
       );
       final origin = tester.getTopLeft(find.byType(LcdCanvas));
-      final (i, r) = slots[layout.index];
+      Rect bounds(Key key) => tester
+          .widget<LcdSlot>(
+            find.byWidgetPredicate((w) => w is LcdSlot && w.child.key == key),
+          )
+          .rect;
+      final i = bounds(input);
+      final r = bounds(result);
+      final d = tester.widget<LcdDivider>(find.byType(LcdDivider)).rect;
+      final mode = tester
+          .widget<LcdSlot>(
+            find.byWidgetPredicate(
+              (w) => w is LcdSlot && w.child is LcdAnnunciatorGroup,
+            ),
+          )
+          .rect;
+      final slots = [i, r, d, mode];
+      for (var index = 0; index < slots.length; index++) {
+        final rect = slots[index];
+        expect(rect.isEmpty, isFalse);
+        expect(rect.left, greaterThanOrEqualTo(canvas.left + 24));
+        expect(rect.top, greaterThanOrEqualTo(canvas.top + 12));
+        expect(rect.right, lessThanOrEqualTo(canvas.right - 24 + 1e-8));
+        expect(rect.bottom, lessThanOrEqualTo(canvas.bottom - 12 + 1e-8));
+        for (final other in slots.skip(index + 1)) {
+          expect(rect.overlaps(other), isFalse, reason: layout.name);
+        }
+      }
+
+      if (layout == LcdLayout.classic || layout == LcdLayout.stacked) {
+        expect(d.height, closeTo(1.4, 1e-8));
+        expect(d.top - r.bottom, closeTo(8, 1e-8));
+        expect(i.top - d.bottom, closeTo(8, 1e-8));
+        expect(i.center.dx, closeTo(r.center.dx, 1e-8));
+        expect(i.height, closeTo(r.height, 1e-8));
+      } else {
+        expect(d.width, closeTo(1.4, 1e-8));
+        expect(d.left - i.right, closeTo(8, 1e-8));
+        expect(r.left - d.right, closeTo(8, 1e-8));
+        expect(i.width, closeTo(r.width, 1e-8));
+        if (layout == LcdLayout.resultPriority) {
+          expect(r.height, greaterThan(i.height));
+        }
+      }
+
       Rect scaled(Rect rect) =>
           (origin + rect.topLeft * .5) &
           Size(rect.width * .5, rect.height * .5);
-      expect(tester.getRect(find.byKey(input)), scaled(i));
-      expect(tester.getRect(find.byKey(result)), scaled(r));
+      // Fractional construction coordinates can accumulate tiny roundoff.
+      for (final (key, expected) in [(input, i), (result, r)]) {
+        final actual = tester.getRect(find.byKey(key));
+        final target = scaled(expected);
+        expect(actual.left, closeTo(target.left, 1e-8));
+        expect(actual.top, closeTo(target.top, 1e-8));
+        expect(actual.width, closeTo(target.width, 1e-8));
+        expect(actual.height, closeTo(target.height, 1e-8));
+      }
       expect(find.byType(LcdSurface), findsOneWidget);
       expect(tester.takeException(), isNull);
     }

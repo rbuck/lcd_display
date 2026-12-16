@@ -41,6 +41,9 @@ class CountdownFont extends LcdFont {
   static const double _eightWaist = 33.5;
   static const double _eightTopBottom = _eightWaist - .5;
   static const double _eightLowerTop = _eightWaist + .5;
+  static const double _symbolWidth = 24;
+  static const _slashStart = Offset(_light / 2, _h - _light / 2);
+  static const _slashEnd = Offset(_symbolWidth - _light / 2, _light / 2);
   static const double _w = bodyWidth;
   static const _symbols = '0123456789+-.−/: _½⅓⅔?';
   static final _glyphs = <String, LcdGlyph>{};
@@ -488,12 +491,12 @@ class CountdownFont extends LcdFont {
       );
     }
     if ('+-−_/'.contains(key)) {
-      const width = 24.0;
+      const width = _symbolWidth;
       final y = key == '_' ? _h - _light / 2 : _h / 2;
       return _ink(
         width,
         key == '/'
-            ? _bar(const Offset(2, 70), const Offset(22, 2), _light)
+            ? _bar(_slashStart, _slashEnd, _light)
             : _roundedRectangle(2, y - 2, width - 2, y + 2, 2),
         [if (key == '+') _roundedRectangle(10, 26, 14, 46, 2)],
       );
@@ -544,7 +547,9 @@ class CountdownFont extends LcdFont {
     const width = cellWidth + _light;
     final numerator = font.glyphFor(key == '⅔' ? '2' : '1');
     final denominator = font.glyphFor(key == '½' ? '2' : '3');
-    final slash = font.glyphFor('/');
+    // Preserve the original fraction axis, but use the scaled light staff.
+    Offset slashAxis(Offset p) =>
+        Offset(width / 4 + p.dx / _symbolWidth * width / 2, p.dy);
     Iterable<LcdStroke> place(
       LcdGlyph glyph,
       Offset Function(Offset) map,
@@ -566,9 +571,13 @@ class CountdownFont extends LcdFont {
           denominator,
           (p) => p * scale + const Offset(width - cellWidth * scale, _h / 2),
         ),
-        ...place(
-          slash,
-          (p) => Offset(width / 4 + p.dx / slash.width * width / 2, p.dy),
+        LcdStroke(
+          active: true,
+          points: _bar(
+            slashAxis(_slashStart),
+            slashAxis(_slashEnd),
+            _light * scale,
+          ),
         ),
       ],
     );

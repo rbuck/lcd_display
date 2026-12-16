@@ -580,6 +580,24 @@ class SevenSegmentFont extends LcdFont {
     const scale = .46;
     final w = numerator.width * scale;
     final width = w * 2 + segmentThickness * .7;
+    // Retain the original fractional slash centerline, including font
+    // shear and its reserved width. Contract across that centerline so
+    // perpendicular stroke weight matches the scaled digits, not the
+    // full-size reciprocal slash.
+    final slashScale = width * .58 / slash.width;
+    final slope =
+        (digitWidth * .55 - segmentThickness + slant * height) *
+        slashScale /
+        height;
+    final center = width * (.18 + .58 / 2);
+    final targetWidth = segmentThickness * scale * math.sqrt(1 + slope * slope);
+    final weightScale = targetWidth / (segmentThickness * slashScale);
+    Offset fractionSlash(Offset p) {
+      final axis = center + (height / 2 - p.dy) * slope;
+      final x = width * .18 + p.dx * slashScale;
+      return Offset(axis + (x - axis) * weightScale, p.dy);
+    }
+
     return LcdGlyph(
       width: width,
       strokes: [
@@ -593,13 +611,7 @@ class SevenSegmentFont extends LcdFont {
             ),
           ),
         for (final s in slash.strokes)
-          LcdStroke(
-            active: s.active,
-            points: s.points.map(
-              (p) =>
-                  Offset(width * .18 + p.dx / slash.width * width * .58, p.dy),
-            ),
-          ),
+          LcdStroke(active: s.active, points: s.points.map(fractionSlash)),
       ],
     );
   }

@@ -45,6 +45,34 @@ void main() {
     },
   );
 
+  test('fraction slash matches scaled numeral stroke weight', () {
+    for (final font in LcdFonts.all) {
+      for (final character in ['½', '⅓', '⅔']) {
+        final glyph = font.glyphFor(character);
+        final slash = glyph.strokes.last.points;
+        final scale = font is SevenSegmentFont ? .46 : .5;
+        // Project all contour points onto the normal of the retained axis.
+        final slope = font is SevenSegmentFont
+            ? (font.digitWidth * .55 -
+                      font.segmentThickness +
+                      font.slant * font.height) *
+                  glyph.width *
+                  .58 /
+                  font.glyphFor('/').width /
+                  font.height
+            : 20 * glyph.width / 48 / 68;
+        final normal = Offset(1, slope) / math.sqrt(1 + slope * slope);
+        final positions = slash.map((p) => p.dx * normal.dx + p.dy * normal.dy);
+        final weight = positions.reduce(math.max) - positions.reduce(math.min);
+        expect(
+          weight,
+          closeTo(font.segmentThickness * scale, 1e-7),
+          reason: '${font.name}: $character',
+        );
+      }
+    }
+  });
+
   test('digit masks and cache are correct', () {
     const count = [6, 2, 5, 5, 4, 5, 6, 3, 7, 6];
     for (final font in LcdFonts.all.whereType<SevenSegmentFont>()) {

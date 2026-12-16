@@ -136,6 +136,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('trailing reference runs are cached independently', (
+    tester,
+  ) async {
+    final diagnostics = LcdDiagnostics();
+    Widget screen(String value, String? secondary, String reference) =>
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: LcdTheme(
+            data: LcdThemeData(diagnostics: diagnostics),
+            child: Center(
+              child: SizedBox(
+                width: 300,
+                height: 100,
+                child: LcdReadout(
+                  value: value,
+                  referenceText: '8888',
+                  secondary: secondary,
+                  secondaryReferenceText: reference,
+                  reserveSecondary: true,
+                  secondaryPlacement: LcdSecondaryPlacement.trailing,
+                ),
+              ),
+            ),
+          ),
+        );
+    await tester.pumpWidget(screen('1234', '+0.3', '+8.8'));
+    expect(diagnostics.snapshot.runMeasurements, 4);
+    diagnostics.reset();
+    await tester.pumpWidget(screen('4321', null, '+8.8'));
+    expect(diagnostics.snapshot.runMeasurements, 2);
+    diagnostics.reset();
+    await tester.pumpWidget(screen('42', '+0.5', '+88.8'));
+    expect(diagnostics.snapshot.runMeasurements, 3);
+    diagnostics.reset();
+    await tester.pumpWidget(screen('43', '+0.7', '+88.8'));
+    expect(diagnostics.snapshot.runMeasurements, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('premeasured runs are painted without remeasurement', (
     tester,
   ) async {

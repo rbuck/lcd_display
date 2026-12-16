@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add trailing secondary readout placement with baseline alignment and
+  independently reserved reference widths.
+- Derive stock layout rectangles from shared margins, gutters and proportions.
+- Match fraction slash stroke weight to the smaller numerals, retaining
+  ordinary reciprocal slash geometry.
+
 - Add composable reference-coordinate LCD canvases, slots, separators and
   annunciator groups; retain the five stock instrument arrangements.
 - Rasterize cached optics at the effective display scale, including nested

@@ -85,13 +85,16 @@ class _GalleryState extends State<_Gallery> {
       ),
   ];
 
-  LcdReadout _result() {
+  LcdReadout _result({
+    LcdSecondaryPlacement placement = LcdSecondaryPlacement.below,
+  }) {
     final sample = _samples[_sample];
     return LcdReadout(
       value: _photographic ? sample.$3 : '${sample.$3}${sample.$4}',
       referenceText: _photographic ? '88' : null,
       secondary: _photographic ? _fine : null,
       reserveSecondary: _photographic,
+      secondaryPlacement: placement,
       unit: 'STOPS',
     );
   }
@@ -215,7 +218,13 @@ class _GalleryState extends State<_Gallery> {
                       referenceText: _mode == 3 ? null : '888',
                       unit: _mode == 3 ? 'STOPS' : 'mm',
                     ),
-                    result: _result(),
+                    result: _result(
+                      placement:
+                          layout == LcdLayout.classic ||
+                              layout == LcdLayout.stacked
+                          ? LcdSecondaryPlacement.trailing
+                          : LcdSecondaryPlacement.below,
+                    ),
                   ),
                 ),
               ],

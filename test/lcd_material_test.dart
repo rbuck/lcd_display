@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcd_display/lcd_display.dart';
 
+/// Verifies optical material parameters and rendering.
 void main() {
   test('flat material preserves the original surface', () {
     expect(LcdMaterial.flat.substrate, const LcdThemeData().surface);
@@ -121,6 +122,53 @@ void main() {
     expect(material.cachedForeground, material.cachedForeground);
     expect(material.cachedSubstrate, isNot(material.substrate));
     expect(material.cachedForeground, isNot(material.foreground));
+  });
+
+  test('material themes select cached optics and preserve theme options', () {
+    const material = LcdMaterial.reflective;
+    final diagnostics = LcdDiagnostics();
+    const active = Color(0xff123456);
+    const inactive = Color(0xff654321);
+    const ghost = Color(0x22654321);
+    const label = TextStyle(fontSize: 14);
+    const annunciator = TextStyle(fontSize: 12);
+    final cached = LcdThemeData.material(
+      material: material,
+      font: LcdFonts.retro,
+      activeColor: active,
+      inactiveColor: inactive,
+      ghostColor: ghost,
+      diagnostics: diagnostics,
+      labelStyle: label,
+      annunciatorStyle: annunciator,
+    );
+    expect(cached.surface, material.cachedSubstrate);
+    expect(cached.foreground, material.cachedForeground);
+    expect(cached.font, same(LcdFonts.retro));
+    expect(cached.activeColor, active);
+    expect(cached.inactiveColor, inactive);
+    expect(cached.ghostColor, ghost);
+    expect(cached.diagnostics, same(diagnostics));
+    expect(cached.labelStyle, label);
+    expect(cached.annunciatorStyle, annunciator);
+
+    final vector = LcdThemeData.material(
+      material: material,
+      cacheOptics: false,
+    );
+    expect(vector.surface, material.substrate);
+    expect(vector.foreground, material.foreground);
+    final flat = LcdThemeData.material(material: LcdMaterial.flat);
+    const defaults = LcdThemeData();
+    expect(flat.surface, defaults.surface);
+    expect(flat.foreground, defaults.foreground);
+    expect(flat.font, defaults.font);
+    expect(flat.activeColor, defaults.activeColor);
+    expect(flat.inactiveColor, defaults.inactiveColor);
+    expect(flat.ghostColor, defaults.ghostColor);
+    expect(flat.labelStyle, defaults.labelStyle);
+    expect(flat.annunciatorStyle, defaults.annunciatorStyle);
+    expect(flat.diagnostics, defaults.diagnostics);
   });
 
   testWidgets('optical gradients stay static while digits change', (

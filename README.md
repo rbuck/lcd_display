@@ -387,15 +387,20 @@ faceplate.
 ### Optical materials
 
 The default display appearance is unchanged. Opt into a reflective material
-by passing its two decorations to the theme:
+with the material-based theme constructor:
 
 ```dart
-const material = LcdMaterial.reflective;
-final theme = LcdThemeData(
-  surface: material.substrate,
-  foreground: material.foreground,
+final theme = LcdThemeData.material(
+  material: LcdMaterial.reflective,
+  font: LcdFonts.flash,
 );
 ```
+
+This constructor enables cached optics by default. All font, segment color,
+label style and diagnostics options remain available. Set
+`cacheOptics: false` for vector rendering (for example, during interactive
+material tuning). The original const theme constructor still accepts
+arbitrary, independently supplied decorations.
 
 Create a custom `LcdMaterial` to independently control `grain`,
 `illumination`, `edgeShadow` and `reflection` (0–1), light angle (degrees
@@ -421,10 +426,12 @@ GPU raster caching is engine-managed and must still be measured.
 
 ### Optional cached optical bitmaps
 
-For static optical parameters, applications can opt into a device-resolution
-bitmap of each complex optical layer:
+For static optical parameters, the material-based theme constructor uses a
+device-resolution bitmap of each complex optical layer. Applications using
+the original theme constructor can select these decorations directly:
 
 ```dart
+const material = LcdMaterial.reflective;
 final theme = LcdThemeData(
   surface: material.cachedSubstrate,
   foreground: material.cachedForeground,
@@ -443,7 +450,9 @@ The original vector decoration is used while a bitmap is generated, when
 generation fails, or when a layer exceeds 2048 pixels on either axis or
 one million pixels in area (4 MiB of RGBA data). Flutter's image cache
 manages eviction; visible painter references are released when their
-configuration changes or they are disposed. Actual engine memory can
+configuration changes or they are disposed. A failed raster is not retried
+on every paint; a new configuration or painter can request it again.
+Actual engine memory can
 exceed the RGBA estimate. No generated asset needs to be distributed.
 During interactive tuning, prefer the vector getters until the settings
 settle; the material preview does this automatically while dragging.
@@ -459,6 +468,13 @@ Implement `LcdFont` to provide alternative glyph geometry.
 
 Fonts are responsible for supplying character geometry, nominal dimensions,
 and character support information independently of rendering.
+
+`SevenSegmentFont` checks its geometry with development-time assertions.
+Its digit width is limited to 28–120 font units so the proportional plus
+sign fits the 72-unit cap height. Independent beveled, squared and legacy
+bars must leave enough vertical length for their clearance and both tips.
+Validate externally supplied dimensions before constructing a font in
+release mode, where Dart assertions are disabled.
 
 ### Custom renderers
 

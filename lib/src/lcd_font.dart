@@ -93,7 +93,13 @@ enum LcdSegmentShape {
 /// [slant] is the horizontal displacement per vertical unit.
 @immutable
 class SevenSegmentFont extends LcdFont {
-  /// Creates a configurable font with validated geometry dimensions.
+  /// Creates a configurable font with geometry checked by assertions.
+  ///
+  /// The digit width is 28–120 units so the proportional plus sign remains
+  /// within the 72-unit cap height. Independent bars must have enough
+  /// vertical space for their clearance and both beveled tips.
+  /// Assertions are development-time checks; validate untrusted input
+  /// before constructing a font in release mode.
   const SevenSegmentFont({
     required this.name,
     this.digitWidth = 42,
@@ -108,7 +114,7 @@ class SevenSegmentFont extends LcdFont {
   }) : middleJunctionInset = middleJunctionInset ?? cornerEase,
        middleOuterNotch = middleOuterNotch ?? cornerEase,
        endRadius = endRadius ?? segmentThickness / 2,
-       assert(digitWidth >= 28),
+       assert(digitWidth >= 28 && digitWidth <= 120),
        assert(segmentThickness > 0 && segmentThickness < digitWidth / 3),
        assert(segmentThickness < 18),
        assert(gap >= 0 && gap < segmentThickness / 2),
@@ -125,6 +131,23 @@ class SevenSegmentFont extends LcdFont {
        assert(
          endRadius == null ||
              (endRadius >= 0 && endRadius <= segmentThickness / 2),
+       ),
+       // A vertical independent bar has length 36 - t - 2 * clearance.
+       // It must exceed two tip lengths to keep its side edges ordered.
+       assert(
+         shape != LcdSegmentShape.legacy ||
+             36 > 2 * gap + 2.6 * segmentThickness,
+         'Legacy bars require more vertical clearance.',
+       ),
+       assert(
+         shape != LcdSegmentShape.beveled ||
+             36 > 2 * gap + 2.06 * segmentThickness,
+         'Beveled bars require more vertical clearance.',
+       ),
+       assert(
+         shape != LcdSegmentShape.squared ||
+             36 > 2 * gap + 1.54 * segmentThickness,
+         'Squared bars require more vertical clearance.',
        ),
        assert(
          shape != LcdSegmentShape.capsule ||

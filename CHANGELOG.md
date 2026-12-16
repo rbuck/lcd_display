@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add a material-based theme constructor with cached optics by default.
+- Validate custom independent-bar geometry and the maximum digit width.
+- Document public API contracts and optical cache ownership, and cover
+  density changes, material changes, disposal and generation failure.
+
 - Set the default LCD light angle to 245 degrees.
 - Add opt-in device-resolution optical bitmap caching and vector/bitmap
   benchmark comparison, retaining the original vector rendering path.

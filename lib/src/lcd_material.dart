@@ -6,9 +6,9 @@ import 'lcd_optical_raster.dart';
 
 /// Optical parameters for a reflective LCD, independent of its content.
 ///
-/// Obtain [substrate] and [foreground] once per material configuration and
-/// pass them to the respective fields of LcdThemeData. The substrate uses a
-/// shared, deterministic grain asset; no noise is generated during painting.
+/// Use LcdThemeData.material to select cached optics, or obtain [substrate]
+/// and [foreground] for the original vector decorations. The substrate uses
+/// a shared, deterministic grain asset; no noise is generated during painting.
 @immutable
 class LcdMaterial {
   /// Creates an optical material. Strengths are normalized to 0–1.

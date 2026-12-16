@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'lcd_diagnostics.dart';
 import 'lcd_font.dart';
+import 'lcd_material.dart';
 
 /// Optical appearance independent of the font and readout layout.
 @immutable
@@ -9,9 +10,9 @@ class LcdThemeData {
   /// Creates the optical theme and default font for an LCD.
   const LcdThemeData({
     this.font = LcdFonts.flash,
-    this.activeColor = const Color(0xff172016),
-    this.inactiveColor = const Color(0xff69765c),
-    this.ghostColor = const Color(0x00000000),
+    this.activeColor = _defaultActiveColor,
+    this.inactiveColor = _defaultInactiveColor,
+    this.ghostColor = _defaultGhostColor,
     this.surface = const BoxDecoration(
       gradient: RadialGradient(
         radius: .85,
@@ -22,16 +23,42 @@ class LcdThemeData {
     ),
     this.foreground,
     this.diagnostics,
-    this.labelStyle = const TextStyle(
-      fontSize: 20,
-      letterSpacing: 2,
-      fontWeight: FontWeight.w500,
-    ),
-    this.annunciatorStyle = const TextStyle(
-      fontSize: 21,
-      fontFamily: 'monospace',
-    ),
+    this.labelStyle = _defaultLabelStyle,
+    this.annunciatorStyle = _defaultAnnunciatorStyle,
   });
+
+  /// Creates a theme from a material, using cached optics by default.
+  ///
+  /// Set [cacheOptics] to false while interactively tuning a material.
+  /// The original constructor remains available for arbitrary decorations.
+  /// Font, segment colors and label styles are independent of the material.
+  LcdThemeData.material({
+    required LcdMaterial material,
+    bool cacheOptics = true,
+    this.font = LcdFonts.flash,
+    this.activeColor = _defaultActiveColor,
+    this.inactiveColor = _defaultInactiveColor,
+    this.ghostColor = _defaultGhostColor,
+    this.diagnostics,
+    this.labelStyle = _defaultLabelStyle,
+    this.annunciatorStyle = _defaultAnnunciatorStyle,
+  }) : surface = cacheOptics ? material.cachedSubstrate : material.substrate,
+       foreground = cacheOptics
+           ? material.cachedForeground
+           : material.foreground;
+
+  static const _defaultActiveColor = Color(0xff172016);
+  static const _defaultInactiveColor = Color(0xff69765c);
+  static const _defaultGhostColor = Color(0x00000000);
+  static const _defaultLabelStyle = TextStyle(
+    fontSize: 20,
+    letterSpacing: 2,
+    fontWeight: FontWeight.w500,
+  );
+  static const _defaultAnnunciatorStyle = TextStyle(
+    fontSize: 21,
+    fontFamily: 'monospace',
+  );
 
   /// Default segmented font for descendant readouts.
   final LcdFont font;

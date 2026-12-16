@@ -265,6 +265,50 @@ void main() {
     },
   );
 
+  test('independent bars reject inverted side edges', () {
+    // Each pair straddles the shape-specific vertical length limit.
+    for (final (shape, thickness, validGap, invalidGap) in [
+      (LcdSegmentShape.legacy, 12.0, 2.3, 2.5),
+      (LcdSegmentShape.beveled, 15.0, 2.5, 2.6),
+      (LcdSegmentShape.squared, 16.0, 5.6, 5.7),
+    ]) {
+      SevenSegmentFont font(double gap) => SevenSegmentFont(
+        name: 'Boundary reference',
+        digitWidth: 60,
+        segmentThickness: thickness,
+        shape: shape,
+        gap: gap,
+        slant: 0,
+      );
+      expect(() => font(invalidGap), throwsAssertionError);
+      final accepted = font(validGap);
+      final strokes = accepted.glyphFor('8').strokes;
+      for (final index in [1, 2, 4, 5]) {
+        final points = strokes[index].points;
+        expect(points[2].dy, greaterThan(points[1].dy));
+        expect(points[4].dy, greaterThan(points[5].dy));
+      }
+    }
+    SevenSegmentFont legacy(double gap) => SevenSegmentFont(
+      name: 'Inverted legacy bars',
+      digitWidth: 60,
+      segmentThickness: 16,
+      gap: gap,
+      shape: LcdSegmentShape.legacy,
+    );
+    expect(() => legacy(7.5), throwsAssertionError);
+  });
+
+  test('wide custom fonts keep the plus within the cap height', () {
+    const font = SevenSegmentFont(name: 'Wide', digitWidth: 120);
+    final points = font.glyphFor('+').strokes.expand((s) => s.points);
+    expect(points.map((p) => p.dy).reduce(math.min), 0);
+    expect(points.map((p) => p.dy).reduce(math.max), font.height);
+    SevenSegmentFont wide(double width) =>
+        SevenSegmentFont(name: 'Too wide', digitWidth: width);
+    expect(() => wide(120.1), throwsAssertionError);
+  });
+
   test('font geometries are distinct', () {
     final signatures = LcdFonts.all.map((font) {
       return font

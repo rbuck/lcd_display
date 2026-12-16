@@ -4,7 +4,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcd_display/lcd_display.dart';
+import 'package:lcd_display/src/lcd_optical_raster.dart';
 
+/// Verifies the optical bitmap cache and vector fallback.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -26,15 +28,9 @@ void main() {
         if (!secondReady.isCompleted) secondReady.complete();
       });
 
-      void record(BoxPainter painter, ImageConfiguration config) {
-        final recorder = ui.PictureRecorder();
-        painter.paint(Canvas(recorder), Offset.zero, config);
-        recorder.endRecording().dispose();
-      }
-
       try {
-        record(first, configuration);
-        record(second, configuration);
+        _record(first, configuration);
+        _record(second, configuration);
         await Future.wait([
           firstReady.future,
           secondReady.future,
@@ -46,8 +42,8 @@ void main() {
         expect(shared.bytes - initial.bytes, 91 * 73 * 4);
 
         // Once warmed, recording the same geometry does not resolve or build.
-        record(first, configuration);
-        record(second, configuration);
+        _record(first, configuration);
+        _record(second, configuration);
         expect(LcdMaterial.rasterStats, shared);
 
         // Compare actual vector and bitmap pixels at representative locations.
@@ -88,8 +84,8 @@ void main() {
           if (!resizedReady.isCompleted) resizedReady.complete();
         });
         try {
-          record(first, configuration.copyWith(size: const Size(93, 73)));
-          record(resized, configuration.copyWith(size: const Size(93, 73)));
+          _record(first, configuration.copyWith(size: const Size(93, 73)));
+          _record(resized, configuration.copyWith(size: const Size(93, 73)));
           await resizedReady.future.timeout(const Duration(seconds: 10));
           expect(LcdMaterial.rasterStats.builds - shared.builds, 1);
           expect(LcdMaterial.rasterStats.completed - shared.completed, 1);
@@ -117,4 +113,193 @@ void main() {
     painter.dispose();
     expect(LcdMaterial.rasterStats, before);
   });
+
+  test('pixel density and material changes select distinct rasters', () async {
+    const first = LcdMaterial(edgeShadow: .61, reflection: .15);
+    const second = LcdMaterial(edgeShadow: .62, reflection: .15);
+    const config = ImageConfiguration(size: Size(83, 67), devicePixelRatio: 1);
+    final initial = LcdMaterial.rasterStats;
+    var ready = Completer<void>();
+    void onReady() {
+      if (!ready.isCompleted) ready.complete();
+    }
+
+    final painter = first.cachedForeground!.createBoxPainter(onReady);
+    final replacement = second.cachedForeground!.createBoxPainter(onReady);
+    try {
+      await _recordAndWait(painter, config, ready);
+      ready = Completer<void>();
+      final dense = config.copyWith(devicePixelRatio: 2);
+      await _recordAndWait(painter, dense, ready);
+      ready = Completer<void>();
+      await _recordAndWait(replacement, dense, ready);
+    } finally {
+      painter.dispose();
+      replacement.dispose();
+    }
+    final result = LcdMaterial.rasterStats;
+    expect(result.requests - initial.requests, 3);
+    expect(result.builds - initial.builds, 3);
+    expect(result.completed - initial.completed, 3);
+    expect(result.bytes - initial.bytes, 83 * 67 * 4 * (1 + 4 + 4));
+  });
+
+  test('superseded and disposed painters ignore pending images', () async {
+    const material = LcdMaterial(edgeShadow: .59);
+    final decoration = material.cachedForeground!;
+    const oldConfig = ImageConfiguration(
+      size: Size(97, 53),
+      devicePixelRatio: 1,
+    );
+    final newConfig = oldConfig.copyWith(size: const Size(99, 53));
+    final initial = LcdMaterial.rasterStats;
+    final oldReady = Completer<void>();
+    final newReady = Completer<void>();
+    var changed = 0;
+    var disposedChanges = 0;
+    final changing = decoration.createBoxPainter(() {
+      changed++;
+      if (!newReady.isCompleted) newReady.complete();
+    });
+    final disposed = decoration.createBoxPainter(() => disposedChanges++);
+    final observer = decoration.createBoxPainter(() {
+      if (!oldReady.isCompleted) oldReady.complete();
+    });
+    try {
+      // The original generation is kept alive by the observer, even after
+      // the other two painters cease listening to its stream.
+      try {
+        _record(observer, oldConfig);
+        _record(disposed, oldConfig);
+        _record(changing, oldConfig);
+      } finally {
+        disposed.dispose();
+      }
+      _record(changing, newConfig);
+      await Future.wait([oldReady.future, newReady.future]).timeout(_timeout);
+      expect(changed, 1);
+      expect(disposedChanges, 0);
+      final warmed = LcdMaterial.rasterStats;
+      expect(warmed.requests - initial.requests, 4);
+      expect(warmed.builds - initial.builds, 2);
+      expect(warmed.completed - initial.completed, 2);
+      _record(changing, newConfig);
+      expect(LcdMaterial.rasterStats, warmed);
+    } finally {
+      changing.dispose();
+      observer.dispose();
+    }
+  });
+
+  test(
+    'failed bitmap generation keeps vector fallback without retry',
+    () async {
+      var creations = 0;
+      final decoration = OpticalRasterDecoration(
+        _TestDecoration(() {
+          if (++creations == 1) {
+            throw StateError('Intentional raster generation failure');
+          }
+          return const BoxDecoration(
+            color: Color(0xffff0000),
+          ).createBoxPainter();
+        }),
+      );
+      const config = ImageConfiguration(
+        size: Size(17, 13),
+        devicePixelRatio: 1,
+      );
+      final before = LcdMaterial.rasterStats;
+      final painter = decoration.createBoxPainter();
+      try {
+        _record(painter, config);
+        // Let the failed provider future deliver its error to the listener.
+        await Future<void>.delayed(Duration.zero);
+        final failed = LcdMaterial.rasterStats;
+        expect(failed.requests - before.requests, 1);
+        expect(failed.builds - before.builds, 1);
+        expect(failed.failures - before.failures, 1);
+        expect(failed.completed, before.completed);
+        expect(creations, 2);
+
+        // The fallback is the original decoration, not a blank surface.
+        final recorder = ui.PictureRecorder();
+        painter.paint(Canvas(recorder), Offset.zero, config);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(17, 13);
+        try {
+          final data = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          expect(
+            [for (var i = 0; i < 4; i++) data.getUint8(i)],
+            [255, 0, 0, 255],
+          );
+        } finally {
+          image.dispose();
+          picture.dispose();
+        }
+        expect(LcdMaterial.rasterStats, failed);
+        expect(creations, 2);
+      } finally {
+        painter.dispose();
+      }
+    },
+  );
+
+  test('empty optics bypass the cache, subpixel optics round up', () async {
+    const material = LcdMaterial(edgeShadow: .63);
+    const empty = ImageConfiguration(size: Size.zero, devicePixelRatio: 2);
+    const tiny = ImageConfiguration(size: Size(.2, .3), devicePixelRatio: 2);
+    final initial = LcdMaterial.rasterStats;
+    final ready = Completer<void>();
+    final painter = material.cachedForeground!.createBoxPainter(() {
+      if (!ready.isCompleted) ready.complete();
+    });
+    try {
+      _record(painter, empty);
+      expect(LcdMaterial.rasterStats, initial);
+      _record(painter, tiny);
+      await ready.future.timeout(_timeout);
+      final result = LcdMaterial.rasterStats;
+      expect(result.builds - initial.builds, 1);
+      expect(result.completed - initial.completed, 1);
+      expect(result.bytes - initial.bytes, 4);
+    } finally {
+      painter.dispose();
+    }
+  });
+}
+
+const _timeout = Duration(seconds: 10);
+
+void _record(BoxPainter painter, ImageConfiguration config) {
+  final recorder = ui.PictureRecorder();
+  try {
+    painter.paint(Canvas(recorder), Offset.zero, config);
+  } finally {
+    recorder.endRecording().dispose();
+  }
+}
+
+Future<void> _recordAndWait(
+  BoxPainter painter,
+  ImageConfiguration config,
+  Completer<void> ready,
+) async {
+  _record(painter, config);
+  await ready.future.timeout(_timeout);
+  final warmed = LcdMaterial.rasterStats;
+  _record(painter, config);
+  expect(LcdMaterial.rasterStats, warmed);
+}
+
+// Inject a raster-only failure without depending on missing assets or the GPU.
+class _TestDecoration extends Decoration {
+  const _TestDecoration(this.create);
+
+  final BoxPainter Function() create;
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => create();
 }

@@ -9,8 +9,10 @@ import 'package:flutter/painting.dart';
 /// Flutter's ImageCache owns and shares the completed images. Each live
 /// painter holds only its own stream listener and ImageInfo reference.
 class OpticalRasterDecoration extends Decoration {
+  /// Wraps a static, structurally comparable decoration.
   const OpticalRasterDecoration(this.delegate);
 
+  /// Original vector decoration used for rasterization and fallback.
   final Decoration delegate;
 
   static int _requests = 0;
@@ -19,6 +21,7 @@ class OpticalRasterDecoration extends Decoration {
   static int _failures = 0;
   static int _bytes = 0;
 
+  /// Process-lifetime activity counters; bytes are cumulative, not resident.
   static ({int requests, int builds, int completed, int failures, int bytes})
   get stats => (
     requests: _requests,
@@ -123,8 +126,8 @@ class _OpticalRasterProvider extends ImageProvider<_RasterKey> {
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
       canvas.scale(key.width / size.width, key.height / size.height);
-      painter = decoration.createBoxPainter(() {});
       try {
+        painter = decoration.createBoxPainter(() {});
         painter.paint(canvas, Offset.zero, key.configuration);
       } catch (_) {
         recorder.endRecording().dispose();
@@ -162,6 +165,8 @@ class _OpticalRasterPainter extends BoxPainter {
   ImageInfo? _image;
   BoxPainter? _fallback;
 
+  // Removing our listener does not cancel another painter's shared request.
+  // ImageInfo is a reference owned by this listener, not the cache's image.
   void _releaseImage() {
     final listener = _listener;
     if (listener != null) _stream?.removeListener(listener);
@@ -179,6 +184,8 @@ class _OpticalRasterPainter extends BoxPainter {
     final stream = _OpticalRasterProvider(key).resolve(key.configuration);
     final listener = ImageStreamListener(
       (image, synchronousCall) {
+        // A resize or disposal may supersede a pending request. Never
+        // retain or display an image from the superseded configuration.
         if (_currentKey != key) {
           image.dispose();
           return;
@@ -189,7 +196,8 @@ class _OpticalRasterPainter extends BoxPainter {
         _fallback = null;
         if (!synchronousCall) onChanged?.call();
       },
-      // The exact vector decoration remains visible if generation fails.
+      // Leave the current key selected after failure: repainting the same
+      // configuration must not repeatedly attempt the failed rasterization.
       onError: (error, stackTrace) {},
     );
     _stream = stream;

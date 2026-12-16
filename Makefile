@@ -47,7 +47,7 @@ android:
 run-godox:
 	@cd examples/godox && if [ ! -d android ]; then flutter create --platforms android --project-name lcd_display_godox_example .; fi && flutter run
 
-#:help: run-font_showcase | Runs the five-font showcase
+#:help: run-font_showcase | Runs the four-font showcase
 .PHONY: run-font_showcase
 run-font_showcase:
 	@cd examples/font_showcase && if [ ! -d android ]; then flutter create --platforms android --project-name lcd_display_font_showcase_example .; fi && flutter run

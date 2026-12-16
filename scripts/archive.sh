@@ -35,7 +35,7 @@ commit="$(git rev-parse --verify "${ref}^{commit}")"
 sha="$(git rev-parse --short=8 "$commit")"
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 
-archive="${name}-${timestamp}-${sha}.tgz"
+archive="${name}-${timestamp}-${sha}.tar.gz"
 
 # Consume the Git reference, leaving any optional paths.
 if (( $# > 0 )); then

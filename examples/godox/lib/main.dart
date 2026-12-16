@@ -1,12 +1,15 @@
 import 'package:lcd_display/lcd_display.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Starts the example application.
 void main() => runApp(const GodoxExampleApp());
 
 /// An original photographic readout demonstration, not a flash controller.
 class GodoxExampleApp extends StatelessWidget {
+  /// Creates the example application.
   const GodoxExampleApp({super.key});
 
+  /// Builds the example interface.
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Photographic readout',
@@ -16,13 +19,17 @@ class GodoxExampleApp extends StatelessWidget {
   );
 }
 
+/// Interactive shutter and flash readout demonstration.
 class _Demo extends StatefulWidget {
+  /// Creates the demonstration widget.
   const _Demo();
 
+  /// Creates the state that holds the current demo settings.
   @override
   State<_Demo> createState() => _DemoState();
 }
 
+/// Holds the selected photographic settings and font.
 class _DemoState extends State<_Demo> {
   static const _flash = ['128', '64', '32', '16', '8', '4', '2', '1'];
   static const _shutter = [
@@ -47,17 +54,27 @@ class _DemoState extends State<_Demo> {
   bool _shutterMode = true;
   int _index = 3;
   int _fineIndex = 1;
-  LcdFont _font = LcdFonts.instrument;
+  // Keep the selected preset index, not a const font instance. Hot reload
+  // may replace font instances when their geometry changes.
+  int _fontIndex = LcdFonts.all.indexOf(LcdFonts.flash);
+
+  /// Returns the currently selected font preset.
+  LcdFont get _font => LcdFonts.all[_fontIndex];
   bool _ghost = false;
 
+  /// Returns the values for the current demonstration mode.
   List<String> get _values => _shutterMode ? _shutter : _flash;
+
+  /// Whether the current reading needs a reciprocal prefix.
   bool get _fractional =>
       _shutterMode ? _index < 10 : _index < _flash.length - 1;
 
+  /// Moves the reading by a bounded number of positions.
   void _step(int delta) => setState(() {
     _index = (_index + delta).clamp(0, _values.length - 1).toInt();
   });
 
+  /// Builds the photographic readout and its example controls.
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
@@ -147,14 +164,14 @@ class _DemoState extends State<_Demo> {
               ],
             ),
             const SizedBox(height: 12),
-            DropdownButton<LcdFont>(
-              value: _font,
+            DropdownButton<int>(
+              value: _fontIndex,
               isExpanded: true,
               items: [
-                for (final font in LcdFonts.all)
-                  DropdownMenuItem(value: font, child: Text(font.name)),
+                for (var i = 0; i < LcdFonts.all.length; i++)
+                  DropdownMenuItem(value: i, child: Text(LcdFonts.all[i].name)),
               ],
-              onChanged: (font) => setState(() => _font = font!),
+              onChanged: (index) => setState(() => _fontIndex = index!),
             ),
             SwitchListTile(
               title: const Text('Unenergized segments'),

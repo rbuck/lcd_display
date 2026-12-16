@@ -11,6 +11,7 @@ import 'lcd_theme.dart';
 /// Reserve the prefix or secondary slot to prevent jumps when extinguishing
 /// those fields. The application owns formatting and numeric interpretation.
 class LcdReadout extends StatelessWidget {
+  /// Creates a readout with independently configurable display fields.
   const LcdReadout({
     super.key,
     required this.value,
@@ -33,22 +34,52 @@ class LcdReadout extends StatelessWidget {
        assert(verticalGapInSegments >= 0),
        assert(letterSpacing == null || letterSpacing >= 0);
 
+  /// Primary segmented value.
   final String value;
+
+  /// Optional prefix, such as a reciprocal indicator.
   final String? prefix;
+
+  /// Optional smaller secondary reading.
   final String? secondary;
+
+  /// Optional unit label beneath the digits.
   final String? unit;
+
+  /// Reference value used to reserve primary digit width.
   final String? referenceText;
+
+  /// Whether to reserve prefix space when it is absent.
   final bool reservePrefix;
+
+  /// Whether to reserve secondary space when it is absent.
   final bool reserveSecondary;
+
+  /// Secondary digit height relative to the main digit height.
   final double secondaryScale;
+
+  /// Prefix digit height relative to the main digit height.
   final double prefixScale;
+
+  /// Vertical field gap in multiples of segment thickness.
   final double verticalGapInSegments;
+
+  /// Optional interdigit clearance override in font units.
   final double? letterSpacing;
+
+  /// Optional font override; otherwise uses the inherited theme.
   final LcdFont? font;
+
+  /// Renderer used for all segmented fields.
   final LcdRenderer renderer;
+
+  /// Optional accessible description of the entire reading.
   final String? semanticLabel;
+
+  /// Alignment of the primary value inside its reserved slot.
   final Alignment valueAlignment;
 
+  /// Measures and arranges the readout within available space.
   @override
   Widget build(BuildContext context) {
     final theme = LcdTheme.of(context);
@@ -102,6 +133,7 @@ class LcdReadout extends StatelessWidget {
               (hasSecondary ? gap + mainHeight * secondaryScale : 0) +
               unitHeight;
 
+          // Creates one segmented field without duplicating readout semantics.
           Widget digits(
             String content,
             double h, {

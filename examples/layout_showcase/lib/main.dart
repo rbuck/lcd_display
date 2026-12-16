@@ -1,11 +1,15 @@
 import 'package:lcd_display/lcd_display.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Starts the example application.
 void main() => runApp(const LayoutShowcaseApp());
 
+/// Compares the available instrument layouts.
 class LayoutShowcaseApp extends StatelessWidget {
+  /// Creates the example application.
   const LayoutShowcaseApp({super.key});
 
+  /// Builds the example interface.
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'LCD layouts',
@@ -15,15 +19,24 @@ class LayoutShowcaseApp extends StatelessWidget {
   );
 }
 
+/// Interactive gallery of LCD display configurations.
 class _Gallery extends StatefulWidget {
+  /// Creates the gallery widget.
   const _Gallery();
 
+  /// Creates the state for gallery preferences.
   @override
   State<_Gallery> createState() => _GalleryState();
 }
 
+/// Holds the current gallery preferences.
 class _GalleryState extends State<_Gallery> {
-  LcdFont _font = LcdFonts.instrument;
+  // Keep the selected preset index, not a const font instance. Hot reload
+  // may replace font instances when their geometry changes.
+  int _fontIndex = LcdFonts.all.indexOf(LcdFonts.flash);
+
+  /// Returns the selected font preset.
+  LcdFont get _font => LcdFonts.all[_fontIndex];
   LcdLayout? _selected;
   bool _photographic = true;
   int _mode = 1;
@@ -44,6 +57,7 @@ class _GalleryState extends State<_Gallery> {
     'D · Result priority',
   ];
 
+  /// Formats the input for the active mode.
   String get _input {
     final s = _samples[_sample];
     return switch (_mode) {
@@ -54,6 +68,7 @@ class _GalleryState extends State<_Gallery> {
     };
   }
 
+  /// Formats the fractional stop as a photographic fine reading.
   String get _fine => switch (_samples[_sample].$4) {
     '⅓' => '+0.3',
     '½' => '+0.5',
@@ -61,6 +76,7 @@ class _GalleryState extends State<_Gallery> {
     _ => '',
   };
 
+  /// Builds the layout gallery and its example controls.
   @override
   Widget build(BuildContext context) {
     final sample = _samples[_sample];
@@ -70,14 +86,14 @@ class _GalleryState extends State<_Gallery> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            DropdownButton<LcdFont>(
-              value: _font,
+            DropdownButton<int>(
+              value: _fontIndex,
               isExpanded: true,
               items: [
-                for (final font in LcdFonts.all)
-                  DropdownMenuItem(value: font, child: Text(font.name)),
+                for (var i = 0; i < LcdFonts.all.length; i++)
+                  DropdownMenuItem(value: i, child: Text(LcdFonts.all[i].name)),
               ],
-              onChanged: (font) => setState(() => _font = font!),
+              onChanged: (index) => setState(() => _fontIndex = index!),
             ),
             DropdownButton<int>(
               value: _selected == null ? -1 : _selected!.index,

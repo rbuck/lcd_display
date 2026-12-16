@@ -1,27 +1,122 @@
-# lcd_display
+# LCD Display
 
-Reusable segmented LCD fonts, numeric readouts, and wide instrument layouts
-for Flutter. Intended for photographic instruments, calculators, and other
-applications that need precisely controlled LCD typography.
+A reusable Flutter widget package for segmented LCD typography, numeric
+readouts, and instrument display layouts.
 
-The library depends only on the Flutter SDK. It does not perform exposure
-math, store application state, or depend on a particular rotary control.
+`lcd_display` provides six original vector fonts, configurable LCD rendering,
+independently positioned numeric fields, and reusable instrument layouts.
+The package is intended for calculators, photographic instruments, measuring
+equipment, and other applications that require precisely controlled LCD
+typography.
 
-## API
+The package handles typography, geometry, rendering, and presentation,
+while leaving the interpretation of displayed values to the application.
+
+## Features
+
+- **Six built-in fonts** — original, mathematically constructed vector geometry:
+  - Classic
+  - Voyager
+  - Flash
+  - Upright
+  - Retro
+  - Countdown
+- **Configurable typography** — segment thickness, spacing, slant, corner
+  easing, junction geometry, and character proportions.
+- **LCD segment rendering** — independently configurable energized and
+  unenergized segment colors.
+- **Numeric readouts** — independently positioned primary values, fractional
+  prefixes, secondary values, and units.
+- **Fractional notation** — support for mixed fractions, decimal values,
+  arithmetic signs, and common instrument symbols.
+- **Instrument layouts** — five built-in layouts for numerical displays
+  and mode annunciators.
+- **Custom rendering** — application-defined fonts, segment renderers,
+  optical colors, and surface decorations.
+- **Cached geometry** — reusable glyph geometry and rendering paths.
+- **Independent repaint boundaries** — separates static display decoration
+  from changing numerical content.
+- **Accessibility** — configurable semantic labels for displayed values.
+- **Asset-free implementation** — no external fonts, images, shader
+  dependencies, or native code.
+
+## Repository structure
+
+```text
+lcd_display/
+├── lib/
+│   ├── lcd_display.dart
+│   └── src/
+├── test/
+├── examples/
+│   ├── godox/
+│   ├── font_showcase/
+│   └── layout_showcase/
+├── scripts/
+├── Makefile
+├── pubspec.yaml
+├── analysis_options.yaml
+├── CHANGELOG.md
+├── LICENSE
+└── README.md
+```
+
+The `lib/` directory contains the public package API and implementation.
+
+The `test/` directory contains the package's unit and widget tests.
+
+The `examples/` directory contains independent demonstration applications
+and their widget tests. Platform-specific runner projects are generated
+locally when needed rather than maintained in the package repository.
+
+## Installation
+
+Add the package to your application's `pubspec.yaml`:
+
+```yaml
+dependencies:
+  lcd_display:
+    git:
+      url: https://github.com/OWNER/lcd_display.git
+      ref: RELEASE_TAG
+```
+
+Replace `OWNER` and `RELEASE_TAG` with the actual repository owner and
+published release tag.
+
+Then run:
+
+```bash
+flutter pub get
+```
+
+Pinning a release tag rather than depending on the `main` branch provides
+reproducible dependency resolution.
+
+## Basic usage
+
+Import the package:
 
 ```dart
 import 'package:lcd_display/lcd_display.dart';
+```
 
-// A single segmented value.
+Display a single numerical value:
+
+```dart
 const LcdText(
   '40',
-  font: LcdFonts.instrument,
+  font: LcdFonts.flash,
   height: 110,
 );
+```
 
-// Independently positioned fractional prefix and fine adjustment.
+Create a themed LCD with independently positioned fractional prefix,
+primary value, secondary adjustment, and unit:
+
+```dart
 const LcdTheme(
-  data: LcdThemeData(font: LcdFonts.instrument),
+  data: LcdThemeData(font: LcdFonts.flash),
   child: LcdSurface(
     padding: EdgeInsets.all(16),
     child: SizedBox(
@@ -41,116 +136,478 @@ const LcdTheme(
 );
 ```
 
-The example assumes Flutter's `widgets.dart` is also imported. Pass these
-widgets to your existing application; the library does not provide an app shell.
+The example assumes Flutter's `widgets.dart` is also imported.
+
+These widgets can be incorporated into an existing Flutter application.
+The package does not provide an application shell or impose a particular
+application theme.
 
 ## Fonts
 
-| Preset | Geometry |
+The package provides six built-in fonts.
+
+| Font | Preset | Characteristics |
+| --- | --- | --- |
+| Classic | `LcdFonts.classic` | Tall, narrow calculator-style digits with eased junctions |
+| Voyager | `LcdFonts.voyager` | Closely fitted, slanted calculator digits inspired by Voyager-series displays such as the HP-15C |
+| Flash | `LcdFonts.flash` | Wide photographic instrument digits inspired by displays such as Godox flashes |
+| Upright | `LcdFonts.upright` | Nearly upright, narrow digits with eased junctions |
+| Retro | `LcdFonts.retro` | Rounded capsule segments inspired by Space Age instrumentation |
+| Countdown | `LcdFonts.countdown` | Contrasting-weight connected lettering with rounded apertures |
+
+All six fonts are available through:
+
+```dart
+LcdFonts.all
+```
+
+The fonts are original, mathematically constructed vector geometries rather
+than external font files or pixel-exact reproductions of existing displays.
+
+### Character repertoire
+
+All built-in fonts support:
+
+- Numerals 0–9.
+- Addition and subtraction signs.
+- Decimal point and colon.
+- Slash and underscore.
+- Space.
+- Fractional characters ½, ⅓, and ⅔.
+- A subset of Latin letters.
+
+Seven-segment letter shapes are necessarily approximate.
+
+Countdown additionally supports A–Z, with lowercase input mapped to
+uppercase forms.
+
+Unsupported characters are rendered using a replacement glyph. Applications
+can determine whether a character is explicitly supported using:
+
+```dart
+font.supports(character)
+```
+
+### Seven-segment fonts
+
+Classic, Voyager, Flash, Upright, and Retro are constructed using
+`SevenSegmentFont`.
+
+Custom seven-segment fonts can be created by independently configuring:
+
+- Digit width.
+- Segment thickness.
+- Segment junction clearance.
+- Slant.
+- Corner easing.
+- Middle junction inset.
+- Middle outer notch.
+- Segment shape.
+- Segment end radius.
+
+For example:
+
+```dart
+const font = SevenSegmentFont(
+  name: 'Custom',
+  digitWidth: 40,
+  segmentThickness: 9,
+  gap: 1.25,
+  slant: 0.10,
+  cornerEase: 1.0,
+  middleJunctionInset: 4.5,
+  middleOuterNotch: 4.5,
+);
+```
+
+The middle junction inset is measured from the outer vertical staff edge
+before clearance and corner easing. It defaults to the corner radius.
+An inset equal to half the segment thickness places the middle segment
+tip at the centerline of the vertical staff.
+
+The `middleOuterNotch` controls the vertical setback of each outer staff
+edge at the middle junction. With a positive middle inset, the raw opening
+is twice the notch. The outer notch is independent of the middle
+junction inset.
+
+Retro uses `LcdSegmentShape.capsule`, with `endRadius` defaulting to half
+the segment thickness. End radius and segment clearance are independent.
+
+### Countdown
+
+Countdown is a connected, contrasting-weight display font inspired by
+1960s Space Age typography.
+
+Unlike the seven-segment fonts, its characters are constructed as complete
+glyphs with shared geometric constraints and have no unenergized segments.
+
+Its numeral geometry is based on a common rational construction grid:
+
+| Geometric constraint | Font units |
+| --- | ---: |
+| Numeral body height | 72 |
+| Numeral body width | 48 |
+| Heavy vertical staff | 24 |
+| Light vertical staff | 4 |
+| Counter width | 20 |
+| Counter end radius | 10 |
+| Exterior corner radius | 3.5 |
+| Numeric cell width | 54 |
+
+The geometry exploits reflection, rotation, common apertures, shared
+curvatures, and parallel edges.
+
+The 2 and 5 are reflected forms, while the 6 and 9 are rotated forms.
+The lower counters of the 6 and 8 share the same geometry. Selected optical
+adjustments, including the raised waist of the 8, preserve the visual
+balance of the numerals.
+
+The fixed numeric cell reserves space for projecting ink without changing
+the advance width between numerals.
+
+The addition and subtraction signs share the same light stroke weight.
+Decimal points and colons include side bearings for legibility.
+
+The companion alphabet is approximate.
+
+### Character spacing
+
+Default intercharacter clearance is one nominal segment thickness, measured
+between complete glyph cells, including any slant overhang.
+
+Applications can override this using `letterSpacing`, expressed in font
+coordinates.
+
+Decimal punctuation uses a deliberately tighter clearance.
+
+## Numeric readouts
+
+`LcdReadout` combines independently positioned display fields:
+
+- Primary numerical value.
+- Fractional prefix.
+- Secondary value.
+- Unit of measurement.
+
+For example, a photographic instrument might display a reciprocal shutter
+speed, a fine exposure adjustment, and a unit.
+
+The package does not interpret these fields or perform calculations with
+their values.
+
+### Reserved fields
+
+Use `reservePrefix` and `reserveSecondary` to retain field positions when
+their contents are blank.
+
+The secondary field defaults to 40% of the primary character height,
+with a vertical clearance of one primary segment thickness.
+
+Use `referenceText` to reserve space for a representative maximum-width
+value. This keeps the primary digit height consistent across shorter
+values. Exceptionally wide values are accommodated by reducing their scale.
+
+Use `valueAlignment` to control primary value alignment, including
+right-aligned rolling digits.
+
+### Fractional and decimal notation
+
+The package supports both fractional notation and decimal presentation:
+
+| Notation | Example |
 | --- | --- |
-| `LcdFonts.classic` | Independent beveled segments |
-| `LcdFonts.voyager` | Slanted, sharply mitered classic calculator style |
-| `LcdFonts.instrument` | Broad, closely fitted photographic-instrument segments |
-| `LcdFonts.contemporary` | Upright, lightly clipped square segments |
-| `LcdFonts.bellows` | Legacy Bellows-inspired independent bars |
+| Integer | `125` |
+| Reciprocal | `1/125` |
+| Decimal | `12.5` |
+| Signed decimal | `+0.3` |
+| Mixed fraction | `13⅓` |
 
-These are original configurable vector geometries, not third-party font files
-or pixel-exact reproductions. The legacy preset is based on the earlier Bellows
-painter; it has not yet been visually calibrated to the current app.
-Digits, signs, decimal point, colon, slash, space, ½/⅓/⅔, and a subset of Latin
-letters are supported. Seven-segment letter shapes are necessarily approximate.
-Unsupported characters have a replacement glyph; use `font.supports()` to test.
+The consuming application remains responsible for selecting the appropriate
+notation and preserving the underlying numerical precision.
 
-Use `SevenSegmentFont` to create another preset. Segment thickness, segment
-junction gaps, slant and digit width are independent. Default interdigit
-clearance is one nominal segment thickness, measured between complete sheared
-cells. Override `letterSpacing` in font coordinates if desired. Decimal
-punctuation has a deliberately tighter gap.
+For example, a photographic application may present one-third of a stop
+as `+0.3` while retaining the exact fractional value in its application model.
 
-## Readouts
+## Instrument layouts
 
-`LcdReadout` composes a large value, a smaller independent prefix, an
-optional secondary value, and a unit. Set `reservePrefix` and
-`reserveSecondary` to retain the fields when they are blank. The secondary
-cap height defaults to 40% of the main cap height with a vertical gap of one
-primary segment thickness. `referenceText` reserves a representative maximum
-width so the digit height stays consistent across shorter values; exceptionally
-wide values fit by reducing their scale. The optional `valueAlignment` property
-allows right-aligned rolling digits.
+`LcdInstrumentLayout` provides optional, reusable two-readout layouts with
+mode annunciators.
 
-Photographic stop notation is a presentation policy: the calling application
-supplies strings such as `+0.3`, `+0.5`, and `+0.7`. It should preserve exact
-fractional-stop values in its own model, never parse these rounded labels back
-into the calculation. Mixed fractions are also supported, for example `13⅓`.
+The widget accepts arbitrary input and result widgets and scales a
+689 × 324 reference canvas uniformly.
 
-## Layouts
+Five built-in layouts are available:
 
-`LcdInstrumentLayout` is an optional two-readout layout widget. It accepts
-arbitrary input and result widgets plus mode annunciators, and scales the
-689×324 reference canvas uniformly. The five presets are:
-
-- `classic`: stacked centered readings with a lower mode column.
-- `sideBySide`: vertically centered mode column, input, vertical divider, result.
-- `stacked`: full-height mode column with stacked readings.
-- `annunciatorStrip`: horizontal modes and two numerical columns.
-- `resultPriority`: compact mode cluster, input, larger result slot.
-
-Use `showSurface: false` to overlay the content on an existing faceplate with
-its own LCD artwork. These layouts are optional; applications can also arrange
-`LcdText` and `LcdReadout` however they like.
-
-## Extensibility and rendering
-
-- Implement `LcdFont` to supply alternate glyph geometry.
-- Extend `LcdRenderer` to supply custom segment rendering, including paints,
-  textures and shaders; pass it to `LcdText` or `LcdReadout`.
-- Wrap a display in `LcdTheme` to supply font, optical colors, ghost segments,
-  annunciator typography and a replaceable Flutter surface decoration.
-- `LcdSurface` places the static substrate in a separate repaint boundary.
-  Font geometry and default renderer paths are cached; changing text does not
-  regenerate the surrounding decoration.
-- Accessible readouts provide combined semantic labels; callers can override
-  them with meaningful spoken text.
-
-No external artwork, font assets, shader dependencies, or native code are needed.
-
-## Examples
-
-Each example is its own Flutter application with a local path dependency.
-Only Android host generation is needed initially. The examples use
-`material_ui`, following the existing Bellows project; the library itself
-does not depend on Material.
-
-| Example | Demonstrates |
+| Layout | Characteristics |
 | --- | --- |
-| `godox` | Original photographic readout inspired by flash controls: independent reciprocal prefix, shutter and power sequences, fine stop value, font switching and ghost segments |
-| `font_showcase` | All five fonts, digit and symbol repertoire, adjustable size, clearance and ghosting |
-| `layout_showcase` | All five layouts, active annunciator selection, fractional versus photographic presentation and stress readings |
+| `classic` | Stacked centered readings with a lower mode column |
+| `sideBySide` | Vertically centered mode column, input, divider, and result |
+| `stacked` | Full-height mode column with stacked readings |
+| `annunciatorStrip` | Horizontal mode annunciators and two numerical columns |
+| `resultPriority` | Compact mode cluster, input, and larger result field |
 
-Connect an Android device and run from the package root:
+Use `showSurface: false` when incorporating an instrument layout into an
+existing faceplate or application-defined display surface.
 
-```sh
-make run-godox
+These layouts are optional. Applications can also arrange `LcdText`
+and `LcdReadout` independently using ordinary Flutter layout widgets.
+
+## Appearance and rendering
+
+### LCD themes
+
+`LcdTheme` and `LcdThemeData` provide shared display appearance
+configuration, including:
+
+- Font selection.
+- Energized segment color.
+- Unenergized segment color.
+- Ghost segment color.
+- Annunciator typography.
+- Surface decoration.
+
+Font selection and optical appearance are independent.
+
+The visibility of unenergized segments is configurable. Applications can
+choose between clean numerical rendering and the visible inactive
+electrodes characteristic of physical LCD instruments.
+
+Countdown is a connected-glyph font and does not have inactive segments.
+
+### Display surfaces
+
+`LcdSurface` provides a reusable LCD substrate and separates static
+surface decoration from changing display content.
+
+Applications may replace the default surface decoration with their own
+Flutter decoration or place the display over an existing instrument
+faceplate.
+
+### Custom fonts
+
+Implement `LcdFont` to provide alternative glyph geometry.
+
+Fonts are responsible for supplying character geometry, nominal dimensions,
+and character support information independently of rendering.
+
+### Custom renderers
+
+Extend `LcdRenderer` to provide custom segment rendering, including
+application-defined paints, textures, and shaders.
+
+Custom renderers can be supplied to `LcdText` and `LcdReadout`.
+
+Renderers must include each stroke's `additionalContours` in the same
+nonzero-winding path as its primary `points`. This preserves transparent
+counters and connected glyph geometry without introducing seams.
+
+## Performance
+
+The package is designed for applications with frequently changing
+numerical displays, including rotary-controlled instruments, calculators,
+and timers.
+
+The rendering architecture separates reusable geometry from changing
+display content:
+
+- Glyph geometry is cached.
+- Default renderer paths are cached.
+- Static substrate decoration uses a separate repaint boundary.
+- Changing a displayed value reuses previously constructed glyph geometry.
+
+Font geometry, visual appearance, and application state are independent.
+
+Custom renderers and surface decorations should preserve this separation
+and avoid regenerating static geometry or textures during numerical
+updates.
+
+No external artwork, font assets, runtime shader dependencies, or native
+code are required by the package.
+
+## Example applications
+
+The repository includes three demonstration applications.
+
+### Font showcase
+
+The `font_showcase` example demonstrates:
+
+- All six built-in fonts.
+- Numeral, alphabetic, and symbol repertoires.
+- Adjustable display size.
+- Configurable character spacing.
+- Unenergized segment visibility.
+
+### Photographic instrument
+
+The `godox` example demonstrates:
+
+- Reciprocal shutter speed notation.
+- Flash power notation.
+- Independent fine exposure adjustment fields.
+- Font selection.
+- Unenergized segment visibility.
+- Instrument-style LCD presentation.
+
+The example demonstrates display functionality only. It does not control
+photographic equipment or perform exposure calculations.
+
+### Layout showcase
+
+The `layout_showcase` example demonstrates:
+
+- All five instrument layouts.
+- Mode annunciator selection.
+- Fractional and decimal presentation.
+- Independent input and result fields.
+- Representative display stress readings.
+
+### Running the examples
+
+Connect an Android device and run from the repository root:
+
+```bash
 make run-font_showcase
+make run-godox
 make run-layout_showcase
 ```
 
-The targets generate Android host directories if needed. They are ignored in Git,
-along with build artifacts. The examples are UI demonstrations: the flash and
-shutter sequences do not control a camera or calculate exposure.
+The Makefile targets generate Android platform runners when needed.
 
-## Development
+Alternatively, generate the platform runner manually. For example:
 
-```sh
+```bash
+cd examples/font_showcase
+flutter create --platforms=android .
+flutter pub get
+flutter run
+```
+
+The examples use local path dependencies on the LCD package.
+
+Example application source and configuration are maintained in the
+repository. Generated platform projects do not need to be committed.
+
+## Package responsibilities
+
+The package is responsible for LCD typography and presentation:
+
+- Font geometry and character repertoires.
+- Glyph measurement and character spacing.
+- Segment rendering.
+- Energized and unenergized segment presentation.
+- Numeric field arrangement.
+- Mode annunciator presentation.
+- Instrument display layouts.
+- Display theming and surface decoration.
+- Geometry and rendering-path caching.
+- Accessible display semantics.
+
+The consuming application is responsible for the meaning of displayed
+information:
+
+- Numerical calculations.
+- Measurement units and conversions.
+- Precision, rounding, and formatting policies.
+- Instrument operating modes.
+- Application state and persistence.
+- Interaction with rotary controls or other input devices.
+- User preferences.
+
+This separation allows the package to be reused across different
+applications without introducing domain-specific calculations or behavior.
+
+## Development and testing
+
+Run the package tests from the repository root:
+
+```bash
+flutter test
+```
+
+Run static analysis:
+
+```bash
+flutter analyze
+```
+
+The repository also provides Makefile targets for development and
+verification:
+
+```bash
 make help
 make verify
 ```
 
-The checks cover glyph bounds, segment masks, caching, digit clearance,
-all layouts, mode callbacks, stable reserved fields, semantic labels, renderer
-injection and example smoke tests.
+The checks cover:
 
-Initial distribution is private (`publish_to: none`). Select a license and
-repository URL before publishing. This standalone package can be placed at
-`packages/lcd_display` or maintained in its own repository. Bellows and
-iQ-15C integration are separate follow-up changes.
+- Glyph geometry and coordinate bounds.
+- Built-in font parameters and preset names.
+- Supported characters and replacement glyphs.
+- Segment activation masks.
+- Character spacing.
+- Geometric relationships between numerals.
+- Counter transparency and connected glyph rendering.
+- Arithmetic sign consistency.
+- Glyph caching.
+- Instrument layouts.
+- Mode callbacks.
+- Reserved field stability.
+- Semantic labels.
+- Custom renderer integration.
+- Example application smoke tests.
+
+Run individual example tests from their respective directories:
+
+```bash
+cd examples/font_showcase
+flutter test
+flutter analyze
+```
+
+## Dependencies
+
+The LCD package depends only on the Flutter SDK and does not require
+Material or Cupertino application components.
+
+The demonstration applications use `material_ui`. This dependency is
+limited to the examples and is not required by applications consuming
+the LCD library.
+
+Dependencies are declared in the appropriate `pubspec.yaml` files.
+
+To inspect dependency updates:
+
+```bash
+flutter pub outdated
+```
+
+To update dependencies within the existing version constraints:
+
+```bash
+flutter pub upgrade
+```
+
+Review dependency and lockfile changes before committing them.
+
+## Contributing
+
+Bug reports, suggestions, and improvements are welcome.
+
+Please include:
+
+- Flutter and Dart SDK versions.
+- Target operating system and device.
+- A description of the observed behavior.
+- Steps to reproduce the issue.
+- Expected and actual results.
+- Screenshots where relevant.
+- A minimal reproduction where possible.
+
+For rendering performance issues, include profile-mode measurements
+where available.
+
+## License
+
+See [LICENSE](LICENSE) for the terms governing use and distribution
+of this project.

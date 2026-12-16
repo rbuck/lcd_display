@@ -2,15 +2,18 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcd_display/lcd_display.dart';
 
+/// Hosts a widget in a bounded test display.
 Widget host(Widget child) => Directionality(
   textDirection: TextDirection.ltr,
   child: Center(child: SizedBox(width: 344.5, height: 162, child: child)),
 );
 
+/// Finds a segmented readout displaying the given string.
 Finder readout(String value) => find.byWidgetPredicate(
   (widget) => widget is LcdText && widget.value == value,
 );
 
+/// Registers the LCD widget regression tests.
 void main() {
   testWidgets('all layouts render and mode labels remain actionable', (
     tester,
@@ -48,6 +51,7 @@ void main() {
   testWidgets('reserved prefix and secondary hold the primary field in place', (
     tester,
   ) async {
+    // Creates a readout with stable reserved fields for comparison.
     Widget frame(String value, String? prefix, String? secondary) => host(
       LcdReadout(
         value: value,
@@ -90,6 +94,28 @@ void main() {
     }
   });
 
+  testWidgets('all presets render numeric and fractional readouts', (
+    tester,
+  ) async {
+    for (final font in LcdFonts.all) {
+      await tester.pumpWidget(
+        host(
+          LcdTheme(
+            data: LcdThemeData(font: font, ghostColor: const Color(0x24707a5d)),
+            child: const LcdReadout(
+              prefix: '1/',
+              value: '125',
+              secondary: '⅓',
+              unit: 's',
+            ),
+          ),
+        ),
+      );
+      expect(readout('125'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: font.name);
+    }
+  });
+
   testWidgets('a custom renderer can replace the default renderer', (
     tester,
   ) async {
@@ -99,9 +125,12 @@ void main() {
   });
 }
 
+/// Test renderer that counts its paint invocations.
 class _CountingRenderer extends LcdRenderer {
+  /// Number of times the renderer has been called.
   int paints = 0;
 
+  /// Records a paint call without drawing.
   @override
   void paint(Canvas canvas, LcdRun run, LcdThemeData theme) {
     paints++;

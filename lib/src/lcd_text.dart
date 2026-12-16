@@ -8,8 +8,13 @@ import 'lcd_theme.dart';
 /// A measured glyph and its horizontal offset in a text run.
 @immutable
 class LcdPlacedGlyph {
+  /// Creates a positioned glyph in a measured run.
   const LcdPlacedGlyph(this.glyph, this.x);
+
+  /// Immutable geometry for the placed glyph.
   final LcdGlyph glyph;
+
+  /// Horizontal glyph origin in font units.
   final double x;
 }
 
@@ -19,6 +24,7 @@ class LcdPlacedGlyph {
 /// sheared glyph cells. Explicit spacing overrides are in font units.
 @immutable
 class LcdRun {
+  /// Measures text using the selected font and intercharacter clearance.
   factory LcdRun(String text, LcdFont font, {double? letterSpacing}) {
     assert(letterSpacing == null || letterSpacing >= 0);
     final gap = letterSpacing ?? font.segmentThickness;
@@ -44,27 +50,47 @@ class LcdRun {
     return LcdRun._(List.unmodifiable(placements), width, font.height);
   }
 
+  /// Stores the measured run and immutable placements.
   const LcdRun._(this.glyphs, this.width, this.height);
 
+  /// Glyph placements in text order.
   final List<LcdPlacedGlyph> glyphs;
+
+  /// Total run width in font units.
   final double width;
+
+  /// Run cap height in font units.
   final double height;
 }
 
 /// Injectable segment renderer. Coordinates are normalized to the font run.
 /// The widget performs fitting, alignment and clipping before calling it.
 abstract class LcdRenderer {
+  /// Creates a renderer for normalized LCD geometry.
   const LcdRenderer();
 
+  /// Paints a measured run using the supplied optical theme.
   void paint(Canvas canvas, LcdRun run, LcdThemeData theme);
 }
 
 /// Paints the default flat LCD optics with optional unenergized segments.
 class SegmentLcdRenderer extends LcdRenderer {
+  /// Creates the default segment renderer.
   const SegmentLcdRenderer();
 
+  /// Caches paths by immutable stroke identity for reuse across frames.
   static final _paths = Expando<Path>();
 
+  /// Builds one nonzero-winding path, including connected contours and apertures.
+  static Path _strokePath(LcdStroke stroke) {
+    final path = Path()..addPolygon(stroke.points, true);
+    for (final contour in stroke.additionalContours) {
+      path.addPolygon(contour, true);
+    }
+    return path;
+  }
+
+  /// Paints active and visible inactive strokes using cached paths.
   @override
   void paint(Canvas canvas, LcdRun run, LcdThemeData theme) {
     final active = Paint()..color = theme.activeColor;
@@ -74,8 +100,7 @@ class SegmentLcdRenderer extends LcdRenderer {
       canvas.translate(placement.x, 0);
       for (final stroke in placement.glyph.strokes) {
         if (!stroke.active && theme.ghostColor.a == 0) continue;
-        final path = _paths[stroke] ??= (Path()
-          ..addPolygon(stroke.points, true));
+        final path = _paths[stroke] ??= _strokePath(stroke);
         canvas.drawPath(path, stroke.active ? active : ghost);
       }
       canvas.restore();
@@ -86,6 +111,7 @@ class SegmentLcdRenderer extends LcdRenderer {
 /// Paints segmented text using a fixed cap height and optional reserved width.
 /// A reference string (e.g. '888') prevents resizing across shorter readings.
 class LcdText extends StatelessWidget {
+  /// Creates segmented text with optional width reservation and customization.
   const LcdText(
     this.value, {
     super.key,
@@ -102,17 +128,37 @@ class LcdText extends StatelessWidget {
        assert(width == null || width >= 0),
        assert(letterSpacing == null || letterSpacing >= 0);
 
+  /// Text to render as LCD glyphs.
   final String value;
+
+  /// Optional font override; otherwise uses the inherited theme.
   final LcdFont? font;
+
+  /// Renderer used to paint the measured run.
   final LcdRenderer renderer;
+
+  /// Requested cap height in logical pixels.
   final double height;
+
+  /// Optional logical-pixel width constraint.
   final double? width;
+
+  /// Reference string used to reserve width and stabilize scaling.
   final String? referenceText;
+
+  /// Optional intercharacter clearance in font units.
   final double? letterSpacing;
+
+  /// Alignment of the painted run within its available space.
   final Alignment alignment;
+
+  /// Optional accessible description replacing the raw value.
   final String? semanticLabel;
+
+  /// Whether a parent supplies the accessible reading instead.
   final bool excludeSemantics;
 
+  /// Measures text and builds its fitted custom painter.
   @override
   Widget build(BuildContext context) {
     final theme = LcdTheme.of(context);
@@ -141,7 +187,9 @@ class LcdText extends StatelessWidget {
   }
 }
 
+/// Fits and aligns a measured run before delegating rendering.
 class _LcdPainter extends CustomPainter {
+  /// Creates a painter for a measured run and its reserved dimensions.
   const _LcdPainter(
     this.run,
     this.reserve,
@@ -151,13 +199,25 @@ class _LcdPainter extends CustomPainter {
     this.height,
   );
 
+  /// Measured glyph run to render.
   final LcdRun run;
+
+  /// Reserved run width in font units.
   final double reserve;
+
+  /// Optical theme used by the renderer.
   final LcdThemeData theme;
+
+  /// Renderer used to paint the measured run.
   final LcdRenderer renderer;
+
+  /// Alignment of the painted run within its available space.
   final Alignment alignment;
+
+  /// Requested cap height in logical pixels.
   final double height;
 
+  /// Clips, scales and aligns the run before rendering it.
   @override
   void paint(Canvas canvas, Size size) {
     if (run.width <= 0 || size.isEmpty || height <= 0) return;
@@ -179,6 +239,7 @@ class _LcdPainter extends CustomPainter {
     canvas.restore();
   }
 
+  /// Reports whether the geometry, appearance or placement has changed.
   @override
   bool shouldRepaint(_LcdPainter oldDelegate) =>
       run != oldDelegate.run ||

@@ -4,29 +4,47 @@ import 'lcd_theme.dart';
 
 /// Alternative arrangements of mode annunciators and two independent readouts.
 enum LcdLayout {
+  /// Result above input, with annunciators in the lower row.
   classic,
+
+  /// Annunciators, input and result in adjacent columns.
   sideBySide,
+
+  /// Full-height annunciators beside vertically stacked readouts.
   stacked,
+
+  /// Horizontal annunciators above adjacent readouts.
   annunciatorStrip,
+
+  /// Prominent result beside input and a compact mode cluster.
   resultPriority,
 }
 
 /// Presentation-only mode label, optionally interactive.
 @immutable
 class LcdAnnunciator {
+  /// Creates a mode label with optional selection and tap behavior.
   const LcdAnnunciator(this.label, {this.selected = false, this.onTap});
 
+  /// Text shown on the instrument.
   final String label;
+
+  /// Whether the mode is currently selected.
   final bool selected;
+
+  /// Optional callback invoked when the label is tapped.
   final VoidCallback? onTap;
 }
 
 /// Shows an annunciator without altering its size when selected.
 class LcdAnnunciatorLabel extends StatelessWidget {
+  /// Creates a label for the supplied annunciator.
   const LcdAnnunciatorLabel({super.key, required this.annunciator});
 
+  /// Mode label and interaction state to display.
   final LcdAnnunciator annunciator;
 
+  /// Builds the themed display content and its layout.
   @override
   Widget build(BuildContext context) {
     final theme = LcdTheme.of(context);
@@ -72,10 +90,15 @@ class LcdAnnunciatorLabel extends StatelessWidget {
   }
 }
 
+/// Paints the selected-mode arrow.
 class _Arrow extends CustomPainter {
+  /// Creates an arrow painter with the supplied ink color.
   const _Arrow(this.color);
+
+  /// Arrow ink color.
   final Color color;
 
+  /// Draws the triangular selection marker.
   @override
   void paint(Canvas canvas, Size size) => canvas.drawPath(
     Path()..addPolygon([
@@ -86,6 +109,7 @@ class _Arrow extends CustomPainter {
     Paint()..color = color,
   );
 
+  /// Repaints only when the marker color changes.
   @override
   bool shouldRepaint(_Arrow oldDelegate) => oldDelegate.color != color;
 }
@@ -96,6 +120,7 @@ class _Arrow extends CustomPainter {
 /// proportions. The caller supplies arbitrary widgets for input and result;
 /// there is no dependency on numeric model, units, or operating modes.
 class LcdInstrumentLayout extends StatelessWidget {
+  /// Creates a layout for two readouts and their mode labels.
   const LcdInstrumentLayout({
     super.key,
     required this.input,
@@ -105,21 +130,36 @@ class LcdInstrumentLayout extends StatelessWidget {
     this.showSurface = true,
   });
 
+  /// Reference canvas size used to preserve display proportions.
   static const referenceSize = Size(689, 324);
+
+  /// Widget presenting the active input value.
   final Widget input;
+
+  /// Widget presenting the calculated result.
   final Widget result;
+
+  /// Mode labels in their intended display order.
   final List<LcdAnnunciator> annunciators;
+
+  /// Selected arrangement of readouts and mode labels.
   final LcdLayout layout;
+
+  /// Whether to paint the LCD substrate behind the content.
   final bool showSurface;
 
+  /// Builds the themed display content and its layout.
   @override
   Widget build(BuildContext context) {
     final ink = LcdTheme.of(context).inactiveColor;
+    // Positions a child in reference display coordinates.
     Widget slot(double x, double y, double w, double h, Widget child) =>
         Positioned(left: x, top: y, width: w, height: h, child: child);
+    // Creates a separator at the given reference coordinates.
     Widget line(double x, double y, double w, double h) =>
         slot(x, y, w, h, ColoredBox(color: ink));
 
+    // Arranges mode labels vertically.
     Widget column() => Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -135,6 +175,7 @@ class LcdInstrumentLayout extends StatelessWidget {
           ),
       ],
     );
+    // Arranges mode labels in a horizontal strip.
     Widget strip() => Row(
       children: [
         for (final a in annunciators)
@@ -143,6 +184,7 @@ class LcdInstrumentLayout extends StatelessWidget {
           ),
       ],
     );
+    // Arranges mode labels in a compact two-column cluster.
     Widget cluster() => LayoutBuilder(
       builder: (context, constraints) => Wrap(
         children: [

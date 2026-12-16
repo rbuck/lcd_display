@@ -1,11 +1,15 @@
 import 'package:lcd_display/lcd_display.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Starts the example application.
 void main() => runApp(const FontShowcaseApp());
 
+/// Displays the available fonts and adjustable spacing.
 class FontShowcaseApp extends StatelessWidget {
+  /// Creates the example application.
   const FontShowcaseApp({super.key});
 
+  /// Builds the example interface.
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'LCD fonts',
@@ -15,18 +19,23 @@ class FontShowcaseApp extends StatelessWidget {
   );
 }
 
+/// Interactive gallery of LCD display configurations.
 class _Gallery extends StatefulWidget {
+  /// Creates the gallery widget.
   const _Gallery();
 
+  /// Creates the state for gallery preferences.
   @override
   State<_Gallery> createState() => _GalleryState();
 }
 
+/// Holds the current gallery preferences.
 class _GalleryState extends State<_Gallery> {
   bool _ghosts = false;
   double _gapMultiplier = 1;
   double _size = 64;
 
+  /// Builds the example interface.
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('LCD font showcase')),
@@ -72,12 +81,16 @@ class _GalleryState extends State<_Gallery> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final sample in const [
+                    for (final sample in [
                       '0123456789',
                       '40 128',
                       'AbCdEF',
                       'GHJLno',
                       'PqrStUY',
+                      if (font is CountdownFont) ...[
+                        'I K M V W X Z',
+                        'LUNAR 2001',
+                      ],
                       '+0.3 -0.5',
                       '1/125  ⅓ ½ ⅔',
                     ]) ...[

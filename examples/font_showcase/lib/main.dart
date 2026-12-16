@@ -39,14 +39,21 @@ class _GalleryState extends State<_Gallery> {
             value: _ghosts,
             onChanged: (v) => setState(() => _ghosts = v),
           ),
-          Text('Interdigit clearance: ${_gapMultiplier.toStringAsFixed(1)}× thickness'),
+          Text(
+            'Interdigit clearance: ${_gapMultiplier.toStringAsFixed(1)}× thickness',
+          ),
           Slider(
-            min: 0.5, max: 2, divisions: 15, value: _gapMultiplier,
+            min: 0.5,
+            max: 2,
+            divisions: 15,
+            value: _gapMultiplier,
             onChanged: (v) => setState(() => _gapMultiplier = v),
           ),
           Text('Cap height: ${_size.round()}'),
           Slider(
-            min: 36, max: 100, value: _size,
+            min: 36,
+            max: 100,
+            value: _size,
             onChanged: (v) => setState(() => _size = v),
           ),
           for (final font in LcdFonts.all) ...[
@@ -56,7 +63,9 @@ class _GalleryState extends State<_Gallery> {
             LcdTheme(
               data: LcdThemeData(
                 font: font,
-                ghostColor: _ghosts ? const Color(0x24707a5d) : const Color(0x00000000),
+                ghostColor: _ghosts
+                    ? const Color(0x24707a5d)
+                    : const Color(0x00000000),
               ),
               child: LcdSurface(
                 padding: const EdgeInsets.all(12),
@@ -64,11 +73,19 @@ class _GalleryState extends State<_Gallery> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final sample in const [
-                      '0123456789', '40 128', 'AbCdEF', 'GHJLno',
-                      'PqrStUY', '+0.3 -0.5', '1/125  ⅓ ½ ⅔',
+                      '0123456789',
+                      '40 128',
+                      'AbCdEF',
+                      'GHJLno',
+                      'PqrStUY',
+                      '+0.3 -0.5',
+                      '1/125  ⅓ ½ ⅔',
                     ]) ...[
-                      LcdText(sample, height: _size,
-                        letterSpacing: font.segmentThickness * _gapMultiplier),
+                      LcdText(
+                        sample,
+                        height: _size,
+                        letterSpacing: font.segmentThickness * _gapMultiplier,
+                      ),
                       const SizedBox(height: 8),
                     ],
                   ],

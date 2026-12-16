@@ -26,8 +26,22 @@ class _Demo extends StatefulWidget {
 class _DemoState extends State<_Demo> {
   static const _flash = ['128', '64', '32', '16', '8', '4', '2', '1'];
   static const _shutter = [
-    '1000', '500', '250', '125', '60', '30', '15', '8', '4', '2',
-    '1', '2', '4', '8', '15', '30',
+    '1000',
+    '500',
+    '250',
+    '125',
+    '60',
+    '30',
+    '15',
+    '8',
+    '4',
+    '2',
+    '1',
+    '2',
+    '4',
+    '8',
+    '15',
+    '30',
   ];
   static const _fine = ['', '+0.3', '+0.5', '+0.7'];
   bool _shutterMode = true;
@@ -37,9 +51,8 @@ class _DemoState extends State<_Demo> {
   bool _ghost = false;
 
   List<String> get _values => _shutterMode ? _shutter : _flash;
-  bool get _fractional => _shutterMode
-      ? _index < 10
-      : _index < _flash.length - 1;
+  bool get _fractional =>
+      _shutterMode ? _index < 10 : _index < _flash.length - 1;
 
   void _step(int delta) => setState(() {
     _index = (_index + delta).clamp(0, _values.length - 1).toInt();
@@ -69,7 +82,9 @@ class _DemoState extends State<_Demo> {
             LcdTheme(
               data: LcdThemeData(
                 font: _font,
-                ghostColor: _ghost ? const Color(0x24707a5d) : const Color(0x00000000),
+                ghostColor: _ghost
+                    ? const Color(0x24707a5d)
+                    : const Color(0x00000000),
               ),
               child: LcdSurface(
                 padding: const EdgeInsets.all(18),
@@ -84,7 +99,8 @@ class _DemoState extends State<_Demo> {
                     referenceText: _shutterMode ? '8888' : '888',
                     unit: _shutterMode ? 's' : null,
                     valueAlignment: Alignment.centerRight,
-                    semanticLabel: 'Photographic setting: '
+                    semanticLabel:
+                        'Photographic setting: '
                         '${_fractional ? 'one over ' : ''}${_values[_index]}, '
                         '${_fine[_fineIndex].isEmpty ? 'whole stop' : _fine[_fineIndex]}',
                   ),
@@ -92,27 +108,31 @@ class _DemoState extends State<_Demo> {
               ),
             ),
             const SizedBox(height: 24),
-            Row(children: [
-              IconButton(
-                tooltip: 'Previous setting',
-                onPressed: _index > 0 ? () => _step(-1) : null,
-                icon: const Icon(Icons.remove),
-              ),
-              Expanded(
-                child: Slider(
-                  value: _index.toDouble(),
-                  min: 0,
-                  max: (_values.length - 1).toDouble(),
-                  divisions: _values.length - 1,
-                  onChanged: (v) => setState(() => _index = v.round()),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Previous setting',
+                  onPressed: _index > 0 ? () => _step(-1) : null,
+                  icon: const Icon(Icons.remove),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Next setting',
-                onPressed: _index < _values.length - 1 ? () => _step(1) : null,
-                icon: const Icon(Icons.add),
-              ),
-            ]),
+                Expanded(
+                  child: Slider(
+                    value: _index.toDouble(),
+                    min: 0,
+                    max: (_values.length - 1).toDouble(),
+                    divisions: _values.length - 1,
+                    onChanged: (v) => setState(() => _index = v.round()),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Next setting',
+                  onPressed: _index < _values.length - 1
+                      ? () => _step(1)
+                      : null,
+                  icon: const Icon(Icons.add),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
             const Text('Fine adjustment (stops)'),
             Wrap(

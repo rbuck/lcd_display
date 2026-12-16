@@ -3,7 +3,13 @@ import 'package:flutter/widgets.dart';
 import 'lcd_theme.dart';
 
 /// Alternative arrangements of mode annunciators and two independent readouts.
-enum LcdLayout { classic, sideBySide, stacked, annunciatorStrip, resultPriority }
+enum LcdLayout {
+  classic,
+  sideBySide,
+  stacked,
+  annunciatorStrip,
+  resultPriority,
+}
 
 /// Presentation-only mode label, optionally interactive.
 @immutable
@@ -24,7 +30,9 @@ class LcdAnnunciatorLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = LcdTheme.of(context);
-    final color = annunciator.selected ? theme.activeColor : theme.inactiveColor;
+    final color = annunciator.selected
+        ? theme.activeColor
+        : theme.inactiveColor;
     return Semantics(
       label: annunciator.label,
       selected: annunciator.selected,
@@ -51,7 +59,9 @@ class LcdAnnunciatorLabel extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: theme.annunciatorStyle.copyWith(
                   color: color,
-                  fontWeight: annunciator.selected ? FontWeight.bold : FontWeight.normal,
+                  fontWeight: annunciator.selected
+                      ? FontWeight.bold
+                      : FontWeight.normal,
                 ),
               ),
             ),
@@ -69,7 +79,8 @@ class _Arrow extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) => canvas.drawPath(
     Path()..addPolygon([
-      const Offset(0, 0), Offset(size.width*.55, size.height/2),
+      const Offset(0, 0),
+      Offset(size.width * .55, size.height / 2),
       Offset(0, size.height),
     ], true),
     Paint()..color = color,
@@ -107,7 +118,7 @@ class LcdInstrumentLayout extends StatelessWidget {
     Widget slot(double x, double y, double w, double h, Widget child) =>
         Positioned(left: x, top: y, width: w, height: h, child: child);
     Widget line(double x, double y, double w, double h) =>
-        slot(x,y,w,h,ColoredBox(color: ink));
+        slot(x, y, w, h, ColoredBox(color: ink));
 
     Widget column() => Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -116,8 +127,10 @@ class LcdInstrumentLayout extends StatelessWidget {
           Flexible(
             child: SizedBox(
               height: 36,
-              child: Align(alignment: Alignment.centerLeft,
-                child: LcdAnnunciatorLabel(annunciator: a)),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: LcdAnnunciatorLabel(annunciator: a),
+              ),
             ),
           ),
       ],
@@ -125,19 +138,23 @@ class LcdInstrumentLayout extends StatelessWidget {
     Widget strip() => Row(
       children: [
         for (final a in annunciators)
-          Expanded(child: Center(child: LcdAnnunciatorLabel(annunciator: a))),
-      ],
-    );
-    Widget cluster() => LayoutBuilder(builder: (context, constraints) => Wrap(
-      children: [
-        for (final a in annunciators)
-          SizedBox(
-            width: constraints.maxWidth / 2,
-            height: 34,
-            child: LcdAnnunciatorLabel(annunciator: a),
+          Expanded(
+            child: Center(child: LcdAnnunciatorLabel(annunciator: a)),
           ),
       ],
-    ));
+    );
+    Widget cluster() => LayoutBuilder(
+      builder: (context, constraints) => Wrap(
+        children: [
+          for (final a in annunciators)
+            SizedBox(
+              width: constraints.maxWidth / 2,
+              height: 34,
+              child: LcdAnnunciatorLabel(annunciator: a),
+            ),
+        ],
+      ),
+    );
 
     final children = switch (layout) {
       LcdLayout.classic => <Widget>[

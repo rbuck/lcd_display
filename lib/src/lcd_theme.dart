@@ -56,7 +56,11 @@ class LcdTheme extends InheritedWidget {
 
 /// Static glass substrate, kept separate from changing numerical content.
 class LcdSurface extends StatelessWidget {
-  const LcdSurface({super.key, required this.child, this.padding = EdgeInsets.zero});
+  const LcdSurface({
+    super.key,
+    required this.child,
+    this.padding = EdgeInsets.zero,
+  });
 
   final Widget child;
   final EdgeInsetsGeometry padding;

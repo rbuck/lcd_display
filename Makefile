@@ -62,3 +62,8 @@ run-layout_showcase:
 clean:
 	@flutter clean
 	@set -e; for d in $(EXAMPLES); do (cd examples/$$d && flutter clean); done
+
+#:help: archive | Archives the committed project source
+.PHONY: archive
+archive:
+	@exec ./scripts/archive.sh HEAD

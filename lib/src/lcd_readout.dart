@@ -56,93 +56,135 @@ class LcdReadout extends StatelessWidget {
     final hasPrefix = reservePrefix || (prefix?.isNotEmpty ?? false);
     final hasSecondary = reserveSecondary || (secondary?.isNotEmpty ?? false);
     final hasUnit = unit?.isNotEmpty ?? false;
-    final label = semanticLabel ??
-        [if (prefix != null) prefix!, value,
-         if (secondary != null) secondary!, if (unit != null) unit!].join(' ');
+    final label =
+        semanticLabel ?? [?prefix, value, ?secondary, ?unit].join(' ');
     return Semantics(
       label: label,
       excludeSemantics: true,
-      child: LayoutBuilder(builder: (context, constraints) {
-        // A bounded slot is usual; these defaults support standalone examples.
-        final width = constraints.hasBoundedWidth ? constraints.maxWidth : 240.0;
-        final height = constraints.hasBoundedHeight ? constraints.maxHeight : 180.0;
-        final unitHeight = hasUnit ? math.min(32.0, height * .15) : 0.0;
-        final gapRatio = effectiveFont.segmentThickness /
-            effectiveFont.height * verticalGapInSegments;
-        final prefixWidth = hasPrefix ? width * .23 : 0.0;
-        final bodyWidth = width - prefixWidth;
-        final refRun = LcdRun(referenceText ?? value, effectiveFont,
-            letterSpacing: letterSpacing);
-        final actualRun = LcdRun(value, effectiveFont, letterSpacing: letterSpacing);
-        final mainRatio = math.max(refRun.width, actualRun.width) / effectiveFont.height;
-        final maxByWidth = mainRatio > 0 ? bodyWidth / mainRatio : height;
-        final mainHeight = math.min(
-          maxByWidth,
-          (height - unitHeight) / (1 + (hasSecondary ? secondaryScale + gapRatio : 0)),
-        );
-        final gap = mainHeight * gapRatio;
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // A bounded slot is usual; these defaults support standalone examples.
+          final width = constraints.hasBoundedWidth
+              ? constraints.maxWidth
+              : 240.0;
+          final height = constraints.hasBoundedHeight
+              ? constraints.maxHeight
+              : 180.0;
+          final unitHeight = hasUnit ? math.min(32.0, height * .15) : 0.0;
+          final gapRatio =
+              effectiveFont.segmentThickness /
+              effectiveFont.height *
+              verticalGapInSegments;
+          final prefixWidth = hasPrefix ? width * .23 : 0.0;
+          final bodyWidth = width - prefixWidth;
+          final refRun = LcdRun(
+            referenceText ?? value,
+            effectiveFont,
+            letterSpacing: letterSpacing,
+          );
+          final actualRun = LcdRun(
+            value,
+            effectiveFont,
+            letterSpacing: letterSpacing,
+          );
+          final mainRatio =
+              math.max(refRun.width, actualRun.width) / effectiveFont.height;
+          final maxByWidth = mainRatio > 0 ? bodyWidth / mainRatio : height;
+          final mainHeight = math.min(
+            maxByWidth,
+            (height - unitHeight) /
+                (1 + (hasSecondary ? secondaryScale + gapRatio : 0)),
+          );
+          final gap = mainHeight * gapRatio;
 
-        final contentHeight = mainHeight + (hasSecondary ? gap + mainHeight * secondaryScale : 0) + unitHeight;
+          final contentHeight =
+              mainHeight +
+              (hasSecondary ? gap + mainHeight * secondaryScale : 0) +
+              unitHeight;
 
-        Widget digits(String content, double h, {String? reference, Alignment alignment = Alignment.center}) => LcdText(
-          content, font: effectiveFont, renderer: renderer,
-          height: h, referenceText: reference, alignment: alignment,
-          letterSpacing: letterSpacing, excludeSemantics: true,
-        );
+          Widget digits(
+            String content,
+            double h, {
+            String? reference,
+            Alignment alignment = Alignment.center,
+          }) => LcdText(
+            content,
+            font: effectiveFont,
+            renderer: renderer,
+            height: h,
+            referenceText: reference,
+            alignment: alignment,
+            letterSpacing: letterSpacing,
+            excludeSemantics: true,
+          );
 
-        return SizedBox(
-          width: width,
-          height: height,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (hasPrefix)
-                SizedBox(
-                  width: prefixWidth,
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: Padding(
-                      padding: EdgeInsets.only(top: math.max(0.0, (height-contentHeight)/2)),
-                      child: digits(prefix ?? '', mainHeight * prefixScale),
+          return SizedBox(
+            width: width,
+            height: height,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (hasPrefix)
+                  SizedBox(
+                    width: prefixWidth,
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          top: math.max(0.0, (height - contentHeight) / 2),
+                        ),
+                        child: digits(prefix ?? '', mainHeight * prefixScale),
+                      ),
                     ),
                   ),
-                ),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: bodyWidth,
-                      height: mainHeight,
-                      child: digits(value, mainHeight, reference: referenceText, alignment: valueAlignment),
-                    ),
-                    if (hasSecondary) ...[
-                      SizedBox(height: gap),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
                       SizedBox(
                         width: bodyWidth,
-                        height: mainHeight * secondaryScale,
-                        child: digits(secondary ?? '', mainHeight * secondaryScale),
-                      ),
-                    ],
-                    if (hasUnit)
-                      SizedBox(
-                        height: unitHeight,
-                        child: Center(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(unit!, style: theme.labelStyle.copyWith(
-                              color: theme.activeColor,
-                            )),
-                          ),
+                        height: mainHeight,
+                        child: digits(
+                          value,
+                          mainHeight,
+                          reference: referenceText,
+                          alignment: valueAlignment,
                         ),
                       ),
-                  ],
+                      if (hasSecondary) ...[
+                        SizedBox(height: gap),
+                        SizedBox(
+                          width: bodyWidth,
+                          height: mainHeight * secondaryScale,
+                          child: digits(
+                            secondary ?? '',
+                            mainHeight * secondaryScale,
+                          ),
+                        ),
+                      ],
+                      if (hasUnit)
+                        SizedBox(
+                          height: unitHeight,
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                unit!,
+                                style: theme.labelStyle.copyWith(
+                                  color: theme.activeColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-      }),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

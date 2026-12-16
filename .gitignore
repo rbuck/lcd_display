@@ -4,8 +4,11 @@
 .pub/
 build/
 coverage/
+*.lock
+
 *.iml
 .idea/
+
 .DS_Store
 
 *.zip

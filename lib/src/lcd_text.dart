@@ -30,8 +30,11 @@ class LcdRun {
       final glyph = font.glyphFor(character);
       // Punctuation is deliberately compact; adjacent digits retain full gap.
       if (placements.isNotEmpty) {
-        final punctuation = character == '.' || character == ':' ||
-            previous == '.' || previous == ':';
+        final punctuation =
+            character == '.' ||
+            character == ':' ||
+            previous == '.' ||
+            previous == ':';
         width += punctuation ? gap / 3 : gap;
       }
       placements.add(LcdPlacedGlyph(glyph, width));
@@ -71,7 +74,8 @@ class SegmentLcdRenderer extends LcdRenderer {
       canvas.translate(placement.x, 0);
       for (final stroke in placement.glyph.strokes) {
         if (!stroke.active && theme.ghostColor.a == 0) continue;
-        final path = _paths[stroke] ??= (Path()..addPolygon(stroke.points, true));
+        final path = _paths[stroke] ??= (Path()
+          ..addPolygon(stroke.points, true));
         canvas.drawPath(path, stroke.active ? active : ghost);
       }
       canvas.restore();
@@ -116,8 +120,14 @@ class LcdText extends StatelessWidget {
     final run = LcdRun(value, effectiveFont, letterSpacing: letterSpacing);
     final reserve = referenceText == null
         ? run.width
-        : math.max(run.width, LcdRun(referenceText!, effectiveFont,
-            letterSpacing: letterSpacing).width);
+        : math.max(
+            run.width,
+            LcdRun(
+              referenceText!,
+              effectiveFont,
+              letterSpacing: letterSpacing,
+            ).width,
+          );
     final paint = SizedBox(
       width: width ?? reserve / run.height * height,
       height: height,
@@ -125,16 +135,20 @@ class LcdText extends StatelessWidget {
         painter: _LcdPainter(run, reserve, theme, renderer, alignment, height),
       ),
     );
-    return excludeSemantics ? paint : Semantics(
-      label: semanticLabel ?? value,
-      child: paint,
-    );
+    return excludeSemantics
+        ? paint
+        : Semantics(label: semanticLabel ?? value, child: paint);
   }
 }
 
 class _LcdPainter extends CustomPainter {
   const _LcdPainter(
-    this.run, this.reserve, this.theme, this.renderer, this.alignment, this.height,
+    this.run,
+    this.reserve,
+    this.theme,
+    this.renderer,
+    this.alignment,
+    this.height,
   );
 
   final LcdRun run;
@@ -156,7 +170,10 @@ class _LcdPainter extends CustomPainter {
     final freeH = size.height - run.height * scale;
     canvas.save();
     canvas.clipRect(Offset.zero & size);
-    canvas.translate(freeW * (alignment.x + 1) / 2, freeH * (alignment.y + 1) / 2);
+    canvas.translate(
+      freeW * (alignment.x + 1) / 2,
+      freeH * (alignment.y + 1) / 2,
+    );
     canvas.scale(scale);
     renderer.paint(canvas, run, theme);
     canvas.restore();
@@ -164,7 +181,10 @@ class _LcdPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LcdPainter oldDelegate) =>
-      run != oldDelegate.run || reserve != oldDelegate.reserve ||
-      theme != oldDelegate.theme || renderer != oldDelegate.renderer ||
-      alignment != oldDelegate.alignment || height != oldDelegate.height;
+      run != oldDelegate.run ||
+      reserve != oldDelegate.reserve ||
+      theme != oldDelegate.theme ||
+      renderer != oldDelegate.renderer ||
+      alignment != oldDelegate.alignment ||
+      height != oldDelegate.height;
 }

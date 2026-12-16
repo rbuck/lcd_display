@@ -37,8 +37,11 @@ class _GalleryState extends State<_Gallery> {
     (100, 68, '1', '½', '½'),
   ];
   static const _titles = [
-    'Classic', 'A · Side-by-side', 'B · Stacked',
-    'C · Annunciator strip', 'D · Result priority',
+    'Classic',
+    'A · Side-by-side',
+    'B · Stacked',
+    'C · Annunciator strip',
+    'D · Result priority',
   ];
 
   String get _input {
@@ -46,7 +49,7 @@ class _GalleryState extends State<_Gallery> {
     return switch (_mode) {
       0 => s.$1.toString(),
       1 => s.$2.toString(),
-      2 => (s.$1+s.$2).toString(),
+      2 => (s.$1 + s.$2).toString(),
       _ => s.$5,
     };
   }
@@ -80,12 +83,19 @@ class _GalleryState extends State<_Gallery> {
               value: _selected == null ? -1 : _selected!.index,
               isExpanded: true,
               items: [
-                const DropdownMenuItem<int>(value: -1, child: Text('All layouts')),
+                const DropdownMenuItem<int>(
+                  value: -1,
+                  child: Text('All layouts'),
+                ),
                 for (final layout in LcdLayout.values)
-                  DropdownMenuItem<int>(value: layout.index,
-                    child: Text(_titles[layout.index])),
+                  DropdownMenuItem<int>(
+                    value: layout.index,
+                    child: Text(_titles[layout.index]),
+                  ),
               ],
-              onChanged: (index) => setState(() => _selected = index == -1 ? null : LcdLayout.values[index!]),
+              onChanged: (index) => setState(
+                () => _selected = index == -1 ? null : LcdLayout.values[index!],
+              ),
             ),
             const Text('Reading'),
             Wrap(
@@ -93,7 +103,14 @@ class _GalleryState extends State<_Gallery> {
               children: [
                 for (var i = 0; i < _samples.length; i++)
                   ChoiceChip(
-                    label: Text(const ['40 mm', '500 mm / 13⅓', '1000 mm XTNS', 'Half stop'][i]),
+                    label: Text(
+                      const [
+                        '40 mm',
+                        '500 mm / 13⅓',
+                        '1000 mm XTNS',
+                        'Half stop',
+                      ][i],
+                    ),
                     selected: _sample == i,
                     onSelected: (_) => setState(() {
                       _sample = i;
@@ -110,7 +127,10 @@ class _GalleryState extends State<_Gallery> {
             for (final layout in LcdLayout.values)
               if (_selected == null || _selected == layout) ...[
                 const SizedBox(height: 18),
-                Text(_titles[layout.index], style: Theme.of(context).textTheme.titleMedium),
+                Text(
+                  _titles[layout.index],
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
                 const SizedBox(height: 8),
                 LcdTheme(
                   data: LcdThemeData(font: _font),
@@ -118,8 +138,11 @@ class _GalleryState extends State<_Gallery> {
                     layout: layout,
                     annunciators: [
                       for (var i = 0; i < _modes.length; i++)
-                        LcdAnnunciator(_modes[i], selected: _mode == i,
-                          onTap: () => setState(() => _mode = i)),
+                        LcdAnnunciator(
+                          _modes[i],
+                          selected: _mode == i,
+                          onTap: () => setState(() => _mode = i),
+                        ),
                     ],
                     input: LcdReadout(
                       value: _input,
@@ -128,7 +151,8 @@ class _GalleryState extends State<_Gallery> {
                     ),
                     result: LcdReadout(
                       value: _photographic
-                          ? sample.$3 : '${sample.$3}${sample.$4}',
+                          ? sample.$3
+                          : '${sample.$3}${sample.$4}',
                       referenceText: _photographic ? '88' : null,
                       secondary: _photographic ? _fine : null,
                       reserveSecondary: _photographic,

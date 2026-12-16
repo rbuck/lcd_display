@@ -1,0 +1,64 @@
+.DEFAULT_GOAL := help
+
+EXAMPLES := godox font_showcase layout_showcase
+
+#:help: help        | Displays the GNU makefile help
+.PHONY: help
+help:
+	@sed -n 's/^#:help://p' Makefile
+
+#:help: deps        | Resolves package and example dependencies
+.PHONY: deps
+deps:
+	@flutter pub get
+	@set -e; for d in $(EXAMPLES); do (cd examples/$$d && flutter pub get); done
+
+#:help: format      | Formats the library, examples and tests
+.PHONY: format
+format:
+	@dart format lib test examples/godox/lib examples/godox/test examples/font_showcase/lib examples/font_showcase/test examples/layout_showcase/lib examples/layout_showcase/test
+
+#:help: check       | Analyzes the library and examples
+.PHONY: check
+check: deps
+	@flutter analyze
+	@set -e; for d in $(EXAMPLES); do (cd examples/$$d && flutter analyze); done
+
+#:help: test        | Runs package and example tests
+.PHONY: test
+test: deps
+	@flutter test
+	@set -e; for d in $(EXAMPLES); do (cd examples/$$d && flutter test); done
+
+#:help: verify      | Formats, analyzes and tests everything
+.PHONY: verify
+verify:
+	@$(MAKE) format
+	@$(MAKE) check
+	@$(MAKE) test
+
+#:help: android     | Generates Android host projects for all examples
+.PHONY: android
+android:
+	@set -e; for d in $(EXAMPLES); do (cd examples/$$d && flutter create --platforms android --project-name lcd_display_$${d}_example .); done
+
+#:help: run-godox   | Runs the photographic readout demo
+.PHONY: run-godox
+run-godox:
+	@cd examples/godox && if [ ! -d android ]; then flutter create --platforms android --project-name lcd_display_godox_example .; fi && flutter run
+
+#:help: run-font_showcase | Runs the five-font showcase
+.PHONY: run-font_showcase
+run-font_showcase:
+	@cd examples/font_showcase && if [ ! -d android ]; then flutter create --platforms android --project-name lcd_display_font_showcase_example .; fi && flutter run
+
+#:help: run-layout_showcase | Runs the five-layout showcase
+.PHONY: run-layout_showcase
+run-layout_showcase:
+	@cd examples/layout_showcase && if [ ! -d android ]; then flutter create --platforms android --project-name lcd_display_layout_showcase_example .; fi && flutter run
+
+#:help: clean       | Cleans generated Flutter build files
+.PHONY: clean
+clean:
+	@flutter clean
+	@set -e; for d in $(EXAMPLES); do (cd examples/$$d && flutter clean); done

@@ -31,27 +31,29 @@ jobs:
 
       - name: Show Flutter version
         run: flutter --version
-
       - name: Resolve package dependencies
         run: flutter pub get
 
       - name: Check package formatting
-        run: dart format --output=none --set-exit-if-changed .
+        run: dart format --output=none --set-exit-if-changed lib test
 
       - name: Analyze package
-        run: flutter analyze
+        run: |
+          dart analyze --fatal-infos lib
+          dart analyze --fatal-infos test
 
       - name: Test package
         run: flutter test
 
-      - name: Analyze examples
+      - name: Verify examples
         run: |
           for example in examples/*; do
-            (cd "$example" && flutter analyze)
-          done
-
-      - name: Test examples
-        run: |
-          for example in examples/*; do
-            (cd "$example" && flutter test)
+            echo "Verifying $example"
+            (
+              cd "$example"
+              flutter pub get
+              dart format --output=none --set-exit-if-changed lib test
+              flutter analyze --no-pub
+              flutter test --no-pub
+            )
           done

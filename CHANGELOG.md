@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Set the default LCD light angle to 245 degrees.
+- Add opt-in device-resolution optical bitmap caching and vector/bitmap
+  benchmark comparison, retaining the original vector rendering path.
+
+- Coordinate recessed edge shadows with the light direction while retaining
+  ambient perimeter shading, and tune the Reflective material preset.
+
+- Add optional reflective LCD materials with deterministic grain, directional
+  illumination, perimeter shadow and glass reflection.
+- Add independent optical benchmarks, interactive material preview, compact
+  results, and full console reports with p50/p95/p99/max frame timings.
+
+- Add optional foreground optics, isolated from display content.
+- Add opt-in rendering counters and a profile-mode performance showcase.
 - Preserve the four approved Classic, Voyager, Flash and Upright geometries.
 - Add Retro capsule geometry and fixed-grid Countdown connected lettering.
 - Rename the instrument, architectural and odyssey preset identifiers to

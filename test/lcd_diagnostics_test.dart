@@ -1,0 +1,147 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lcd_display/lcd_display.dart';
+
+/// Verifies independent static layers and the existing stroke-path cache.
+void main() {
+  testWidgets('changing readings leaves both static layers unpainted', (
+    tester,
+  ) async {
+    final diagnostics = LcdDiagnostics();
+    final theme = LcdThemeData(
+      diagnostics: diagnostics,
+      foreground: const BoxDecoration(color: Color(0x08000000)),
+    );
+    final value = ValueNotifier('8888');
+    addTearDown(value.dispose);
+
+    // Rebuild the entire surface, not merely the text, on each reading.
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: LcdTheme(
+          data: theme,
+          child: Center(
+            child: ValueListenableBuilder<String>(
+              valueListenable: value,
+              builder: (context, reading, child) => SizedBox(
+                width: 300,
+                height: 100,
+                child: LcdSurface(
+                  child: Center(child: LcdText(reading, referenceText: '8888')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(diagnostics.snapshot.substratePaints, greaterThan(0));
+    expect(diagnostics.snapshot.foregroundPaints, greaterThan(0));
+
+    diagnostics.reset();
+    for (final reading in ['8888', '1234', '9999', '0123']) {
+      value.value = reading;
+      await tester.pump();
+    }
+    final totals = diagnostics.snapshot;
+    expect(totals.substratePaints, 0);
+    expect(totals.foregroundPaints, 0);
+    expect(totals.textPaints, greaterThan(0));
+    expect(totals.runMeasurements, greaterThan(0));
+    expect(totals.pathHits, greaterThan(0));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('warming stroke paths avoids later cache misses', (tester) async {
+    final diagnostics = LcdDiagnostics();
+    final theme = LcdThemeData(diagnostics: diagnostics);
+    final value = ValueNotifier('0123456789');
+    addTearDown(value.dispose);
+
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: LcdTheme(
+          data: theme,
+          child: Center(
+            child: ValueListenableBuilder<String>(
+              valueListenable: value,
+              builder: (context, reading, child) => LcdText(reading),
+            ),
+          ),
+        ),
+      ),
+    );
+    diagnostics.reset();
+    value.value = '9876543210';
+    await tester.pump();
+    final totals = diagnostics.snapshot;
+    expect(totals.textPaints, greaterThan(0));
+    expect(totals.pathHits, greaterThan(0));
+    expect(totals.pathMisses, 0);
+    expect(totals.foregroundPaints, 0);
+  });
+
+  testWidgets('resizing or changing a decoration repaints its layer', (
+    tester,
+  ) async {
+    final diagnostics = LcdDiagnostics();
+    Widget screen(double width, Color color) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: LcdTheme(
+        data: LcdThemeData(
+          diagnostics: diagnostics,
+          surface: BoxDecoration(color: color),
+          foreground: const BoxDecoration(color: Color(0x08000000)),
+        ),
+        child: Center(
+          child: SizedBox(
+            width: width,
+            height: 80,
+            child: const LcdSurface(child: LcdText('88')),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(screen(200, const Color(0xffa6b08f)));
+    diagnostics.reset();
+    await tester.pumpWidget(screen(240, const Color(0xffa6b08f)));
+    expect(diagnostics.snapshot.substratePaints, greaterThan(0));
+    expect(diagnostics.snapshot.foregroundPaints, greaterThan(0));
+
+    diagnostics.reset();
+    await tester.pumpWidget(screen(240, const Color(0xff8f9b7e)));
+    expect(diagnostics.snapshot.substratePaints, greaterThan(0));
+    expect(diagnostics.snapshot.foregroundPaints, 0);
+  });
+
+  testWidgets('foreground glass does not intercept interactions', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: LcdTheme(
+          data: const LcdThemeData(
+            foreground: BoxDecoration(color: Color(0x08000000)),
+          ),
+          child: Center(
+            child: LcdSurface(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => taps++,
+                child: const SizedBox(width: 200, height: 100),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(GestureDetector));
+    expect(taps, 1);
+    expect(tester.takeException(), isNull);
+  });
+}

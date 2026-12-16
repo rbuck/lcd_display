@@ -1,0 +1,259 @@
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+
+import 'lcd_optical_raster.dart';
+
+/// Optical parameters for a reflective LCD, independent of its content.
+///
+/// Obtain [substrate] and [foreground] once per material configuration and
+/// pass them to the respective fields of LcdThemeData. The substrate uses a
+/// shared, deterministic grain asset; no noise is generated during painting.
+@immutable
+class LcdMaterial {
+  /// Creates an optical material. Strengths are normalized to 0–1.
+  ///
+  /// Zero illumination preserves the original radial substrate gradient.
+  /// [lightAngle] locates the light source clockwise from the right (degrees).
+  const LcdMaterial({
+    this.lightColor = const Color(0xffa6b08f),
+    this.darkColor = const Color(0xff8f9b7e),
+    this.borderColor = const Color(0xff536047),
+    this.cornerRadius = 10,
+    this.grain = 0,
+    this.illumination = 0,
+    this.edgeShadow = 0,
+    this.reflection = 0,
+    this.lightAngle = 245,
+  }) : assert(cornerRadius >= 0 && cornerRadius < double.infinity),
+       assert(grain >= 0 && grain <= 1),
+       assert(illumination >= 0 && illumination <= 1),
+       assert(edgeShadow >= 0 && edgeShadow <= 1),
+       assert(reflection >= 0 && reflection <= 1),
+       assert(lightAngle >= 0 && lightAngle <= 360);
+
+  /// The original, untextured display appearance.
+  static const flat = LcdMaterial();
+
+  /// A restrained reflective instrument appearance.
+  static const reflective = LcdMaterial(
+    grain: .45,
+    illumination: .65,
+    edgeShadow: .65,
+    reflection: .20,
+  );
+
+  /// The lighter end of the substrate color range.
+  final Color lightColor;
+
+  /// The darker end of the substrate color range.
+  final Color darkColor;
+
+  /// Color of the thin perimeter line.
+  final Color borderColor;
+
+  /// Exterior corner radius in logical pixels.
+  final double cornerRadius;
+
+  /// Opacity multiplier for the fine, neutral substrate grain.
+  final double grain;
+
+  /// Strength of directional rather than radial illumination.
+  final double illumination;
+
+  /// Strength of the recessed perimeter shading.
+  ///
+  /// The light-facing walls cast the strongest shadows into the recess;
+  /// a smaller ambient component remains on the other sides.
+  final double edgeShadow;
+
+  /// Strength of the broad cover-glass highlight.
+  final double reflection;
+
+  /// Clockwise angle of the light source from the right, in degrees.
+  final double lightAngle;
+
+  Alignment get _direction {
+    final radians = lightAngle * math.pi / 180;
+    return Alignment(math.cos(radians), math.sin(radians));
+  }
+
+  /// Static substrate, painted underneath the display content.
+  BoxDecoration get substrate {
+    final midpoint = Color.lerp(lightColor, darkColor, .5)!;
+    return BoxDecoration(
+      gradient: illumination == 0
+          ? RadialGradient(radius: .85, colors: [lightColor, darkColor])
+          : LinearGradient(
+              begin: _direction,
+              end: -_direction,
+              colors: [
+                Color.lerp(midpoint, lightColor, illumination)!,
+                Color.lerp(midpoint, darkColor, illumination)!,
+              ],
+            ),
+      borderRadius: BorderRadius.circular(cornerRadius),
+      border: Border.fromBorderSide(BorderSide(color: borderColor)),
+      image: grain == 0
+          ? null
+          : DecorationImage(
+              image: const AssetImage(
+                'assets/grain.png',
+                package: 'lcd_display',
+              ),
+              fit: BoxFit.none,
+              repeat: ImageRepeat.repeat,
+              scale: 2,
+              opacity: grain,
+              filterQuality: FilterQuality.low,
+            ),
+    );
+  }
+
+  /// Opt-in cached substrate. Simple untextured gradients stay vector.
+  ///
+  /// Identical textured panels at the same size and pixel density share a
+  /// raster image through Flutter's image cache.
+  Decoration get cachedSubstrate =>
+      grain == 0 ? substrate : OpticalRasterDecoration(substrate);
+
+  /// Opt-in cached foreground. Simple reflections stay vector.
+  ///
+  /// The existing shadow and glass are rasterized together, preserving their
+  /// ordering above the characters. No additional layer is introduced.
+  Decoration? get cachedForeground {
+    final decoration = foreground;
+    return decoration == null || edgeShadow == 0
+        ? decoration
+        : OpticalRasterDecoration(decoration);
+  }
+
+  /// Cumulative opt-in optical bitmap activity for this process.
+  ///
+  /// Bytes are the total RGBA bytes generated, not current cache occupancy.
+  /// Requests count configuration resolutions; builds count cache misses.
+  static ({int requests, int builds, int completed, int failures, int bytes})
+  get rasterStats => OpticalRasterDecoration.stats;
+
+  /// Optional static foreground. Null when both optical effects are disabled.
+  Decoration? get foreground => edgeShadow == 0 && reflection == 0
+      ? null
+      : _GlassDecoration(
+          radius: cornerRadius,
+          edgeShadow: edgeShadow,
+          reflection: reflection,
+          direction: _direction,
+        );
+}
+
+/// Draws only bounded gradients; no blur, offscreen layer or per-pixel work.
+class _GlassDecoration extends Decoration {
+  const _GlassDecoration({
+    required this.radius,
+    required this.edgeShadow,
+    required this.reflection,
+    required this.direction,
+  });
+
+  final double radius;
+  final double edgeShadow;
+  final double reflection;
+  final Alignment direction;
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
+      _GlassPainter(this, onChanged);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _GlassDecoration &&
+      radius == other.radius &&
+      edgeShadow == other.edgeShadow &&
+      reflection == other.reflection &&
+      direction == other.direction;
+
+  @override
+  int get hashCode => Object.hash(radius, edgeShadow, reflection, direction);
+}
+
+class _GlassPainter extends BoxPainter {
+  _GlassPainter(this.decoration, super.onChanged);
+
+  final _GlassDecoration decoration;
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final size = configuration.size!;
+    if (size.isEmpty) return;
+    final rect = offset & size;
+    final radius = Radius.circular(decoration.radius);
+    final outline = RRect.fromRectAndRadius(rect, radius);
+    final paint = Paint();
+    if (decoration.edgeShadow > 0) {
+      final depth = math.min(12.0, size.shortestSide * .14);
+      final direction = decoration.direction;
+      // Normalize by the dominant component so the strongest edge retains
+      // its full strength even under diagonal lighting. Keep a quarter of
+      // that strength on unlit edges to represent ambient occlusion.
+      final dominant = math.max(direction.x.abs(), direction.y.abs());
+      const ambient = .25;
+      Color shadow(Alignment outward) {
+        final facing = direction.x * outward.x + direction.y * outward.y;
+        final directional = (facing / dominant).clamp(0.0, 1.0);
+        final weight = ambient + (1 - ambient) * directional;
+        return Color.fromARGB(
+          (decoration.edgeShadow * 96 * weight).round(),
+          0,
+          0,
+          0,
+        );
+      }
+
+      canvas.save();
+      canvas.clipRRect(outline);
+
+      void strip(Rect bounds, Alignment begin, Alignment end) {
+        paint.shader = LinearGradient(
+          begin: begin,
+          end: end,
+          colors: [shadow(begin), const Color(0x00000000)],
+        ).createShader(bounds);
+        canvas.drawRect(bounds, paint);
+      }
+
+      strip(
+        Rect.fromLTWH(rect.left, rect.top, rect.width, depth),
+        Alignment.topCenter,
+        Alignment.bottomCenter,
+      );
+      strip(
+        Rect.fromLTWH(rect.left, rect.bottom - depth, rect.width, depth),
+        Alignment.bottomCenter,
+        Alignment.topCenter,
+      );
+      strip(
+        Rect.fromLTWH(rect.left, rect.top, depth, rect.height),
+        Alignment.centerLeft,
+        Alignment.centerRight,
+      );
+      strip(
+        Rect.fromLTWH(rect.right - depth, rect.top, depth, rect.height),
+        Alignment.centerRight,
+        Alignment.centerLeft,
+      );
+      canvas.restore();
+    }
+    if (decoration.reflection > 0) {
+      paint.shader = LinearGradient(
+        begin: decoration.direction,
+        end: -decoration.direction,
+        colors: [
+          Color.fromARGB((decoration.reflection * 100).round(), 255, 255, 255),
+          const Color(0x00ffffff),
+        ],
+        stops: const [0, .65],
+      ).createShader(rect);
+      canvas.drawRRect(outline, paint);
+    }
+  }
+}

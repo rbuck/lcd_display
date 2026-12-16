@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'lcd_diagnostics.dart';
 import 'lcd_font.dart';
 import 'lcd_theme.dart';
 
@@ -25,7 +26,13 @@ class LcdPlacedGlyph {
 @immutable
 class LcdRun {
   /// Measures text using the selected font and intercharacter clearance.
-  factory LcdRun(String text, LcdFont font, {double? letterSpacing}) {
+  factory LcdRun(
+    String text,
+    LcdFont font, {
+    double? letterSpacing,
+    LcdDiagnostics? diagnostics,
+  }) {
+    diagnostics?.recordRunMeasurement();
     assert(letterSpacing == null || letterSpacing >= 0);
     final gap = letterSpacing ?? font.segmentThickness;
     final placements = <LcdPlacedGlyph>[];
@@ -95,12 +102,15 @@ class SegmentLcdRenderer extends LcdRenderer {
   void paint(Canvas canvas, LcdRun run, LcdThemeData theme) {
     final active = Paint()..color = theme.activeColor;
     final ghost = Paint()..color = theme.ghostColor;
+    final diagnostics = theme.diagnostics;
     for (final placement in run.glyphs) {
       canvas.save();
       canvas.translate(placement.x, 0);
       for (final stroke in placement.glyph.strokes) {
         if (!stroke.active && theme.ghostColor.a == 0) continue;
-        final path = _paths[stroke] ??= _strokePath(stroke);
+        final cached = _paths[stroke];
+        diagnostics?.recordPathLookup(hit: cached != null);
+        final path = cached ?? (_paths[stroke] = _strokePath(stroke));
         canvas.drawPath(path, stroke.active ? active : ghost);
       }
       canvas.restore();
@@ -163,7 +173,12 @@ class LcdText extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = LcdTheme.of(context);
     final effectiveFont = font ?? theme.font;
-    final run = LcdRun(value, effectiveFont, letterSpacing: letterSpacing);
+    final run = LcdRun(
+      value,
+      effectiveFont,
+      letterSpacing: letterSpacing,
+      diagnostics: theme.diagnostics,
+    );
     final reserve = referenceText == null
         ? run.width
         : math.max(
@@ -172,6 +187,7 @@ class LcdText extends StatelessWidget {
               referenceText!,
               effectiveFont,
               letterSpacing: letterSpacing,
+              diagnostics: theme.diagnostics,
             ).width,
           );
     final paint = SizedBox(
@@ -235,6 +251,7 @@ class _LcdPainter extends CustomPainter {
       freeH * (alignment.y + 1) / 2,
     );
     canvas.scale(scale);
+    theme.diagnostics?.recordTextPaint();
     renderer.paint(canvas, run, theme);
     canvas.restore();
   }

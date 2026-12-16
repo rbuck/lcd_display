@@ -37,8 +37,8 @@ while leaving the interpretation of displayed values to the application.
 - **Independent repaint boundaries** — separates static display decoration
   from changing numerical content.
 - **Accessibility** — configurable semantic labels for displayed values.
-- **Asset-free implementation** — no external fonts, images, shader
-  dependencies, or native code.
+- **Self-contained implementation** — a bundled deterministic grain texture,
+  no external fonts, shader dependencies, or native code.
 
 ## Repository structure
 
@@ -51,7 +51,8 @@ lcd_display/
 ├── examples/
 │   ├── godox/
 │   ├── font_showcase/
-│   └── layout_showcase/
+│   ├── layout_showcase/
+│   └── performance_showcase/
 ├── scripts/
 ├── Makefile
 ├── pubspec.yaml
@@ -383,6 +384,75 @@ Applications may replace the default surface decoration with their own
 Flutter decoration or place the display over an existing instrument
 faceplate.
 
+### Optical materials
+
+The default display appearance is unchanged. Opt into a reflective material
+by passing its two decorations to the theme:
+
+```dart
+const material = LcdMaterial.reflective;
+final theme = LcdThemeData(
+  surface: material.substrate,
+  foreground: material.foreground,
+);
+```
+
+Create a custom `LcdMaterial` to independently control `grain`,
+`illumination`, `edgeShadow` and `reflection` (0–1), light angle (degrees
+clockwise from the right), substrate colors, border and corner radius.
+Zero illumination retains the original radial gradient; positive values
+use directional lighting. `LcdMaterial.flat` reproduces the original default
+surface. A zero grain strength omits the image; zero shadow and reflection
+omit the foreground entirely. Unenergized segments remain an independent
+theme option.
+
+The edge shadow follows the same light angle as illumination and glass
+reflection. The strongest light-facing recess wall retains the selected
+shadow strength; the adjacent walls vary with the direction of the light.
+Opposite walls retain 25% of that strength as ambient shading.
+The Reflective preset uses grain 0.45, illumination 0.65, edge shadow 0.65,
+reflection 0.20 and a light angle of 245 degrees (upper left).
+
+The substrate texture is a pre-generated, repeating, neutral RGBA tile,
+shared through Flutter's image cache. The glass layer uses bounded gradients
+rather than blurred shadows or offscreen compositing. Both decorations
+are isolated from dynamic digits by the existing repaint boundaries.
+GPU raster caching is engine-managed and must still be measured.
+
+### Optional cached optical bitmaps
+
+For static optical parameters, applications can opt into a device-resolution
+bitmap of each complex optical layer:
+
+```dart
+final theme = LcdThemeData(
+  surface: material.cachedSubstrate,
+  foreground: material.cachedForeground,
+);
+```
+
+The bitmaps are generated on demand from the same material decorations.
+Identical material, logical size, device pixel ratio and image configuration
+share a bitmap through Flutter's existing image cache. The grain, substrate
+gradient and border form one bitmap; the edge shadow and glass reflection
+form a second transparent bitmap above the digits. Simple untextured
+substrates and reflection-only foregrounds retain their original vector
+rendering. The existing `substrate` and `foreground` getters are unchanged.
+
+The original vector decoration is used while a bitmap is generated, when
+generation fails, or when a layer exceeds 2048 pixels on either axis or
+one million pixels in area (4 MiB of RGBA data). Flutter's image cache
+manages eviction; visible painter references are released when their
+configuration changes or they are disposed. Actual engine memory can
+exceed the RGBA estimate. No generated asset needs to be distributed.
+During interactive tuning, prefer the vector getters until the settings
+settle; the material preview does this automatically while dragging.
+
+`LcdMaterial.rasterStats` reports cumulative image requests, builds,
+completed rasterizations, failures and RGBA bytes generated, not live
+cache occupancy. The performance showcase offers Vector and Bitmap
+modes with otherwise identical geometry and settings.
+
 ### Custom fonts
 
 Implement `LcdFont` to provide alternative glyph geometry.
@@ -421,12 +491,39 @@ Custom renderers and surface decorations should preserve this separation
 and avoid regenerating static geometry or textures during numerical
 updates.
 
-No external artwork, font assets, runtime shader dependencies, or native
-code are required by the package.
+The optional optical material uses one bundled, reproducibly generated grain
+texture. No external artwork, font assets, runtime shader dependencies, or
+native code are required.
+
+### Optical layers and diagnostics
+
+`LcdSurface` accepts arbitrary Flutter content. Its substrate is already
+isolated in a repaint boundary. Optionally specify a translucent
+`LcdThemeData.foreground` decoration for optical effects above the content.
+The foreground is a separate repaint boundary, ignores pointer events,
+and is omitted when null (the default).
+
+Inject a `LcdDiagnostics` instance through `LcdThemeData.diagnostics` to
+observe Dart-side rendering work:
+
+```dart
+final diagnostics = LcdDiagnostics();
+final theme = LcdThemeData(diagnostics: diagnostics);
+
+// Read the counters after rendering a representative workload.
+final totals = diagnostics.snapshot;
+diagnostics.reset(); // Clears counters, not the rendering caches.
+```
+
+The counters distinguish text-run measurements, nonempty text paints,
+default stroke-path cache hits and misses, and paint calls for the static
+substrate and foreground layers. They neither count engine raster-cache
+hits nor measure GPU performance. Diagnostics are optional and do not
+notify widgets or per-frame listeners.
 
 ## Example applications
 
-The repository includes three demonstration applications.
+The repository includes four demonstration applications.
 
 ### Font showcase
 
@@ -462,6 +559,39 @@ The `layout_showcase` example demonstrates:
 - Independent input and result fields.
 - Representative display stress readings.
 
+### Performance showcase
+
+The `performance_showcase` example establishes a repeatable baseline for
+future optical effects. Select a font, choose 6, 12 or 24 simultaneous
+readouts, optionally enable unenergized segments, select a material effect,
+and start the benchmark. The Materials screen provides a larger interactive
+preview with independent optical controls.
+
+Run on a physical device in profile mode:
+
+```bash
+make run-performance_showcase
+```
+
+The workload updates once per delivered animation tick, warms up for two
+seconds, then measures ten seconds. It reports UI and raster frame-duration
+50th, 95th and 99th percentiles and maxima, budget exceedances at 60/120 Hz, measurement
+and paint counts, and stroke-path cache hit rate. Budget exceedances are not
+actual dropped display refreshes. The complete report also appears in the
+host terminal, including the material parameters:
+
+```bash
+make run-performance_showcase 2>&1 | tee lcd-benchmark.log
+```
+
+Run the Flat preset again before comparing the optical effects, since the
+compact benchmark UI changes the available panel area.
+
+For repeatable comparisons, use the same device, orientation, refresh
+rate, rendering backend, font, ghost setting and number of readouts.
+Allow the device to cool between runs. Static layer paint counts should
+normally remain zero during the measured interval at a fixed size.
+
 ### Running the examples
 
 Connect an Android device and run from the repository root:
@@ -470,6 +600,7 @@ Connect an Android device and run from the repository root:
 make run-font_showcase
 make run-godox
 make run-layout_showcase
+make run-performance_showcase
 ```
 
 The Makefile targets generate Android platform runners when needed.

@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-EXAMPLES := godox font_showcase layout_showcase
+EXAMPLES := godox font_showcase layout_showcase performance_showcase
 
 #:help: help        | Displays the GNU makefile help
 .PHONY: help
@@ -16,19 +16,21 @@ deps:
 #:help: format      | Formats the library, examples and tests
 .PHONY: format
 format:
-	@dart format lib test examples/godox/lib examples/godox/test examples/font_showcase/lib examples/font_showcase/test examples/layout_showcase/lib examples/layout_showcase/test
+	@dart format lib test
+	@set -e; for d in $(EXAMPLES); do (cd examples/$$d && dart format lib test); done
 
 #:help: check       | Analyzes the library and examples
 .PHONY: check
 check: deps
-	@flutter analyze
-	@set -e; for d in $(EXAMPLES); do (cd examples/$$d && flutter analyze); done
+	@dart analyze --fatal-infos lib
+	@dart analyze --fatal-infos test
+	@set -e; for d in $(EXAMPLES); do (cd examples/$$d && flutter analyze --no-pub); done
 
 #:help: test        | Runs package and example tests
 .PHONY: test
 test: deps
 	@flutter test
-	@set -e; for d in $(EXAMPLES); do (cd examples/$$d && flutter test); done
+	@set -e; for d in $(EXAMPLES); do (cd examples/$$d && flutter test --no-pub); done
 
 #:help: verify      | Formats, analyzes and tests everything
 .PHONY: verify
@@ -47,7 +49,7 @@ android:
 run-godox:
 	@cd examples/godox && if [ ! -d android ]; then flutter create --platforms android --project-name lcd_display_godox_example .; fi && flutter run
 
-#:help: run-font_showcase | Runs the four-font showcase
+#:help: run-font_showcase | Runs the six-font showcase
 .PHONY: run-font_showcase
 run-font_showcase:
 	@cd examples/font_showcase && if [ ! -d android ]; then flutter create --platforms android --project-name lcd_display_font_showcase_example .; fi && flutter run
@@ -56,6 +58,11 @@ run-font_showcase:
 .PHONY: run-layout_showcase
 run-layout_showcase:
 	@cd examples/layout_showcase && if [ ! -d android ]; then flutter create --platforms android --project-name lcd_display_layout_showcase_example .; fi && flutter run
+
+#:help: run-performance_showcase | Runs the LCD performance benchmark in profile mode
+.PHONY: run-performance_showcase
+run-performance_showcase:
+	@cd examples/performance_showcase && if [ ! -d android ]; then flutter create --platforms android --project-name lcd_display_performance_showcase_example .; fi && flutter run --profile
 
 #:help: clean       | Cleans generated Flutter build files
 .PHONY: clean

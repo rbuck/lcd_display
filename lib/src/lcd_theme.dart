@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'lcd_diagnostics.dart';
 import 'lcd_font.dart';
 
 /// Optical appearance independent of the font and readout layout.
@@ -19,6 +20,8 @@ class LcdThemeData {
       borderRadius: BorderRadius.all(Radius.circular(10)),
       border: Border.fromBorderSide(BorderSide(color: Color(0xff536047))),
     ),
+    this.foreground,
+    this.diagnostics,
     this.labelStyle = const TextStyle(
       fontSize: 20,
       letterSpacing: 2,
@@ -45,6 +48,15 @@ class LcdThemeData {
   /// Replace with an image, shader-backed decoration or any Flutter decoration.
   final Decoration surface;
 
+  /// Optional glass or optical decoration above the display content.
+  ///
+  /// Use translucent decoration for reflections; it never intercepts touches.
+  /// A null value allocates no foreground layer.
+  final Decoration? foreground;
+
+  /// Optional Dart-side performance counters, disabled by default.
+  final LcdDiagnostics? diagnostics;
+
   /// Typography for field units and other labels.
   final TextStyle labelStyle;
 
@@ -70,9 +82,9 @@ class LcdTheme extends InheritedWidget {
   bool updateShouldNotify(LcdTheme oldWidget) => data != oldWidget.data;
 }
 
-/// Static glass substrate, kept separate from changing numerical content.
+/// LCD substrate and optional foreground, independently of the screen layout.
 class LcdSurface extends StatelessWidget {
-  /// Creates a static substrate behind LCD content.
+  /// Creates a substrate behind arbitrary LCD content.
   const LcdSurface({
     super.key,
     required this.child,
@@ -85,17 +97,65 @@ class LcdSurface extends StatelessWidget {
   /// Insets between the substrate and its content.
   final EdgeInsetsGeometry padding;
 
-  /// Builds the static decoration in a separate repaint boundary.
+  /// Builds one static decoration in an independent repaint boundary.
+  Widget _layer(
+    Decoration decoration,
+    LcdDiagnostics? diagnostics, {
+    required bool foreground,
+  }) {
+    final box = DecoratedBox(decoration: decoration);
+    return RepaintBoundary(
+      child: diagnostics == null
+          ? box
+          : CustomPaint(
+              painter: _LayerPaintProbe(diagnostics, foreground),
+              child: box,
+            ),
+    );
+  }
+
+  /// Positions the optical layers without constraining the content layout.
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.passthrough,
-    children: [
-      Positioned.fill(
-        child: RepaintBoundary(
-          child: DecoratedBox(decoration: LcdTheme.of(context).surface),
+  Widget build(BuildContext context) {
+    final theme = LcdTheme.of(context);
+    final foreground = theme.foreground;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Positioned.fill(
+          child: _layer(theme.surface, theme.diagnostics, foreground: false),
         ),
-      ),
-      Padding(padding: padding, child: child),
-    ],
-  );
+        Padding(padding: padding, child: child),
+        if (foreground != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: _layer(foreground, theme.diagnostics, foreground: true),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Counts actual paint calls inside a static repaint boundary.
+class _LayerPaintProbe extends CustomPainter {
+  /// Creates a probe that draws nothing and does not request repaints.
+  const _LayerPaintProbe(this.diagnostics, this.foreground);
+
+  /// Counter target.
+  final LcdDiagnostics diagnostics;
+
+  /// Whether the recorded layer is the foreground.
+  final bool foreground;
+
+  /// Counts the display-list recording, not GPU rasterization.
+  @override
+  void paint(Canvas canvas, Size size) =>
+      diagnostics.recordSurfacePaint(foreground: foreground);
+
+  /// Repaints only when the target diagnostics or layer changes.
+  @override
+  bool shouldRepaint(_LayerPaintProbe oldDelegate) =>
+      diagnostics != oldDelegate.diagnostics ||
+      foreground != oldDelegate.foreground;
 }

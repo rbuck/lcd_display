@@ -112,11 +112,13 @@ class LcdReadout extends StatelessWidget {
             referenceText ?? value,
             effectiveFont,
             letterSpacing: letterSpacing,
+            diagnostics: theme.diagnostics,
           );
           final actualRun = LcdRun(
             value,
             effectiveFont,
             letterSpacing: letterSpacing,
+            diagnostics: theme.diagnostics,
           );
           final mainRatio =
               math.max(refRun.width, actualRun.width) / effectiveFont.height;

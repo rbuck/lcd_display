@@ -328,6 +328,25 @@ Use `referenceText` to reserve space for a representative maximum-width
 value. This keeps the primary digit height consistent across shorter
 values. Exceptionally wide values are accommodated by reducing their scale.
 
+For displays that switch between whole, mixed-fraction and photographic
+notations, keep both references constant. A nonempty
+`secondaryReferenceText` participates in fitting even when no secondary
+value is displayed. Leave `reserveSecondary` false to collapse the empty
+field and center the remaining content without changing the digit height:
+
+```dart
+LcdReadout(
+  value: photographic ? '13' : '13⅓',
+  referenceText: '88⅔',
+  secondary: photographic ? '+0.3' : null,
+  secondaryReferenceText: '+8.8',
+  unit: 'STOPS',
+)
+```
+
+Set `reserveSecondary: true` if fixed field positions are also required.
+The references should accommodate the largest expected readings.
+
 Use `valueAlignment` to control primary value alignment, including
 right-aligned rolling digits.
 
@@ -359,7 +378,7 @@ mode annunciators.
 
 The widget accepts arbitrary input and result widgets and scales a
 689 × 324 reference canvas uniformly. All five presets share 24-unit
-horizontal margins, 12-unit vertical margins, 8-unit field gutters and a
+exterior margins, 8-unit field gutters and a
 1.4-unit divider. The remaining extents are derived from proportional
 partitions, computed once rather than on every rebuild. The showcase
 chooses trailing secondary placement for Classic and Stacked; the

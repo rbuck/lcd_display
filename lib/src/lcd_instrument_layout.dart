@@ -98,15 +98,14 @@ typedef _StockGeometry = ({
 Map<LcdLayout, _StockGeometry> _stockGeometry() {
   // Shared construction guides in reference units. All other positions
   // derive from the usable rectangle and proportional partitions.
-  const horizontalMargin = 24.0;
-  const verticalMargin = 12.0;
+  const margin = 24.0;
   const gutter = 8.0;
   const dividerThickness = 1.4;
   final bounds = Rect.fromLTRB(
-    horizontalMargin,
-    verticalMargin,
-    LcdInstrumentLayout.referenceSize.width - horizontalMargin,
-    LcdInstrumentLayout.referenceSize.height - verticalMargin,
+    margin,
+    margin,
+    LcdInstrumentLayout.referenceSize.width - margin,
+    LcdInstrumentLayout.referenceSize.height - margin,
   );
   final modeWidth = bounds.width / 5;
   final modeColumn = Rect.fromLTWH(

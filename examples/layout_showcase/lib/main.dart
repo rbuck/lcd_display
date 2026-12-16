@@ -91,9 +91,11 @@ class _GalleryState extends State<_Gallery> {
     final sample = _samples[_sample];
     return LcdReadout(
       value: _photographic ? sample.$3 : '${sample.$3}${sample.$4}',
-      referenceText: _photographic ? '88' : null,
+      // Both notations share one fitting envelope. A blank adjustment
+      // collapses without enlarging the remaining digits.
+      referenceText: '88⅔',
+      secondaryReferenceText: '+8.8',
       secondary: _photographic ? _fine : null,
-      reserveSecondary: _photographic,
       secondaryPlacement: placement,
       unit: 'STOPS',
     );

@@ -62,10 +62,13 @@ class LcdReadout extends StatefulWidget {
   /// Reference value used to reserve primary digit width.
   final String? referenceText;
 
-  /// Representative maximum width of the secondary value.
+  /// Representative secondary value used when fitting the readout.
   ///
-  /// For a reserved trailing field, null defaults to '+8.8'. Supply a
-  /// representative string for other formats. Wider values can reduce scale.
+  /// A nonempty reference participates in sizing even when the secondary
+  /// value is absent. Use [reserveSecondary] separately to retain its
+  /// position; otherwise the visible fields are centered without it.
+  /// For a reserved trailing field, null defaults to '+8.8'. Wider trailing
+  /// values can reduce the scale.
   final String? secondaryReferenceText;
 
   /// Arrangement of the optional secondary reading.
@@ -74,7 +77,10 @@ class LcdReadout extends StatefulWidget {
   /// Whether to reserve prefix space when it is absent.
   final bool reservePrefix;
 
-  /// Whether to reserve secondary space when it is absent.
+  /// Whether to retain the secondary field's position when it is absent.
+  ///
+  /// Use [secondaryReferenceText] to stabilize sizing without retaining
+  /// an empty field.
   final bool reserveSecondary;
 
   /// Whether to reserve unit-label height even when the unit is absent.
@@ -197,7 +203,15 @@ class _LcdReadoutState extends State<LcdReadout> {
           final secondaryText =
               reading.secondaryReferenceText ??
               (trailing && reading.reserveSecondary ? '+8.8' : null);
-          final secondaryRun = hasSecondary
+          // Sizing and spatial reservation are independent. An explicitly
+          // referenced field still limits cap height when not displayed.
+          final fitSecondary =
+              hasSecondary || (secondaryText?.isNotEmpty ?? false);
+          final fitTrailing =
+              fitSecondary &&
+              reading.secondaryPlacement == LcdSecondaryPlacement.trailing;
+          final fitBelow = fitSecondary && !fitTrailing;
+          final secondaryRun = fitSecondary
               ? LcdRun(
                   reading.secondary ?? '',
                   effectiveFont,
@@ -216,12 +230,12 @@ class _LcdReadoutState extends State<LcdReadout> {
                     effectiveFont.height *
                     reading.secondaryScale;
           final widthRatio =
-              mainRatio + (trailing ? gapRatio + secondaryRatio : 0);
+              mainRatio + (fitTrailing ? gapRatio + secondaryRatio : 0);
           final maxByWidth = widthRatio > 0 ? bodyWidth / widthRatio : height;
           final mainHeight = math.min(
             maxByWidth,
             (height - unitHeight) /
-                (1 + (below ? reading.secondaryScale + gapRatio : 0)),
+                (1 + (fitBelow ? reading.secondaryScale + gapRatio : 0)),
           );
           final gap = mainHeight * gapRatio;
           final secondaryHeight = mainHeight * reading.secondaryScale;

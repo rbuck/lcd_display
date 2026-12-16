@@ -129,6 +129,68 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('reference envelope keeps digit height across notation changes', (
+    tester,
+  ) async {
+    for (final font in LcdFonts.all) {
+      for (final layout in LcdLayout.values) {
+        final placement =
+            layout == LcdLayout.classic || layout == LcdLayout.stacked
+            ? LcdSecondaryPlacement.trailing
+            : LcdSecondaryPlacement.below;
+        Widget frame(String value, String? secondary) => host(
+          LcdInstrumentLayout(
+            layout: layout,
+            annunciators: const [],
+            input: const LcdReadout(value: '1000', unit: 'mm'),
+            result: LcdReadout(
+              value: value,
+              secondary: secondary,
+              referenceText: '88⅔',
+              secondaryReferenceText: '+8.8',
+              secondaryPlacement: placement,
+              font: font,
+              unit: 'STOPS',
+            ),
+          ),
+        );
+
+        // Start with a whole value: no previously visible field is needed
+        // to establish the reference size.
+        await tester.pumpWidget(frame('2', null));
+        final whole = tester.getRect(readout('2'));
+        expect(readout(''), findsNothing);
+        final canvas = tester.getRect(find.byType(LcdCanvas));
+        expect(whole.top, greaterThanOrEqualTo(canvas.top + 12 - 1e-8));
+        expect(
+          tester.getCenter(find.text('STOPS')).dy - whole.bottom,
+          lessThan(24),
+        );
+        for (final (value, secondary) in [
+          ('13', '+0.3'),
+          ('13⅓', null),
+          ('1', '+0.5'),
+          ('1½', null),
+          ('2', null),
+        ]) {
+          await tester.pumpWidget(frame(value, secondary));
+          expect(
+            tester.getRect(readout(value)).height,
+            closeTo(whole.height, 1e-8),
+            reason: '${font.name} ${layout.name} $value',
+          );
+          if (secondary == null) {
+            expect(readout(''), findsNothing);
+            expect(find.byType(LcdText), findsNWidgets(2));
+          } else {
+            expect(readout(secondary), findsOneWidget);
+          }
+          expect(tester.takeException(), isNull);
+        }
+      }
+    }
+  });
+
   testWidgets('trailing field fits oversized values in narrow slots', (
     tester,
   ) async {
@@ -262,9 +324,9 @@ void main() {
         final rect = slots[index];
         expect(rect.isEmpty, isFalse);
         expect(rect.left, greaterThanOrEqualTo(canvas.left + 24));
-        expect(rect.top, greaterThanOrEqualTo(canvas.top + 12));
+        expect(rect.top, greaterThanOrEqualTo(canvas.top + 24));
         expect(rect.right, lessThanOrEqualTo(canvas.right - 24 + 1e-8));
-        expect(rect.bottom, lessThanOrEqualTo(canvas.bottom - 12 + 1e-8));
+        expect(rect.bottom, lessThanOrEqualTo(canvas.bottom - 24 + 1e-8));
         for (final other in slots.skip(index + 1)) {
           expect(rect.overlaps(other), isFalse, reason: layout.name);
         }

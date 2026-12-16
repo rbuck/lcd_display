@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keep readout digit height stable when switching notation or hiding a
+  secondary value, independently of empty-field position reservation.
+- Use uniform 24-unit exterior margins for all stock layouts.
+
 - Add trailing secondary readout placement with baseline alignment and
   independently reserved reference widths.
 - Derive stock layout rectangles from shared margins, gutters and proportions.

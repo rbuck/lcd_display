@@ -11,6 +11,18 @@ topics:
   - display
   - lcd
 
+screenshots:
+  - description: Side by side layout
+    path: example/screenshots/A_Side_by_side.png
+  - description: Stacked layout
+    path: example/screenshots/B_Stacked.png
+  - description: Annunciator strip layout
+    path: example/screenshots/C_Annunciator_strip.png
+  - description: Result priority layout
+    path: example/screenshots/D_Result_priority.png
+  - description: Custom layout
+    path: example/screenshots/E_Custom_layout.png
+
 environment:
   sdk: '>=3.8.0 <4.0.0'
   flutter: '>=3.27.0'

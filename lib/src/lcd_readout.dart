@@ -42,6 +42,7 @@ class LcdReadout extends StatefulWidget {
     this.renderer = const SegmentLcdRenderer(),
     this.semanticLabel,
     this.valueAlignment = Alignment.center,
+    this.unitAlignment = Alignment.center,
   }) : assert(secondaryScale > 0 && secondaryScale <= 1),
        assert(prefixScale > 0 && prefixScale <= 1),
        assert(verticalGapInSegments >= 0),
@@ -111,6 +112,12 @@ class LcdReadout extends StatefulWidget {
 
   /// Alignment of the primary value inside its reserved slot.
   final Alignment valueAlignment;
+
+  /// Alignment of the unit label within the full body region beneath the digits.
+  ///
+  /// Independent of [valueAlignment] and [secondaryPlacement]. The body
+  /// excludes any reserved prefix region. Defaults to [Alignment.center].
+  final Alignment unitAlignment;
 
   @override
   State<LcdReadout> createState() => _LcdReadoutState();
@@ -326,7 +333,8 @@ class _LcdReadoutState extends State<LcdReadout> {
                           height: unitHeight,
                           child: reading.unit == null || reading.unit!.isEmpty
                               ? null
-                              : Center(
+                              : Align(
+                                  alignment: reading.unitAlignment,
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
                                     child: Text(

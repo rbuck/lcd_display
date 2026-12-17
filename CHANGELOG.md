@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- Add independent unit-label alignment to numeric readouts with
+  `LcdReadout.unitAlignment`, preserving centered labels by default.
+
 ## 0.1.0
 
 Initial public release.

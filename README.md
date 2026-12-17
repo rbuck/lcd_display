@@ -312,7 +312,7 @@ const LcdReadout(
 ```
 
 In trailing placement, both fields participate in fitting and the unit is
-centered under the combined body. For a reserved trailing field,
+centered under the combined body by default. For a reserved trailing field,
 `secondaryReferenceText` defaults to `'+8.8'`; specify a representative
 string for other formats. As with the primary reference, wider values
 may reduce the scale. Turning the secondary field off within the reserved
@@ -343,7 +343,24 @@ Set `reserveSecondary: true` if fixed field positions are also required.
 The references should accommodate the largest expected readings.
 
 Use `valueAlignment` to control primary value alignment, including
-right-aligned rolling digits.
+right-aligned rolling digits. Use `unitAlignment` to position the unit
+label independently within the full body region (excluding any reserved
+prefix). Both alignments default to `Alignment.center`.
+
+```dart
+const LcdReadout(
+  value: '125',
+  referenceText: '8888',
+  valueAlignment: Alignment.centerRight,
+  unit: 'mm',
+  unitAlignment: Alignment.centerRight,
+)
+```
+
+The unit is aligned to the body region, not the current visible digits.
+Changing the digit count within the reference width therefore does not move
+the unit horizontally. This also applies when the secondary value is placed
+to the right of the primary value.
 
 ### Fractional and decimal notation
 

@@ -1,6 +1,6 @@
 name: lcd_display
 description: A reusable Flutter widget package for segmented LCD typography, numeric readouts, and instrument display layouts.
-version: 0.1.0
+version: 0.2.0
 
 homepage: https://github.com/rbuck/lcd_display
 repository: https://github.com/rbuck/lcd_display

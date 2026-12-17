@@ -222,6 +222,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('unit alignment is independent of primary digit alignment', (
+    tester,
+  ) async {
+    for (final placement in LcdSecondaryPlacement.values) {
+      for (final alignment in [
+        Alignment.centerLeft,
+        Alignment.center,
+        Alignment.centerRight,
+      ]) {
+        Widget frame(String value) => host(
+          LcdReadout(
+            value: value,
+            referenceText: '8888',
+            valueAlignment: Alignment.centerRight,
+            unit: 'mm',
+            unitAlignment: alignment,
+            prefix: '1/',
+            reservePrefix: true,
+            secondary: '+0.3',
+            secondaryReferenceText: '+8.8',
+            secondaryPlacement: placement,
+          ),
+        );
+
+        await tester.pumpWidget(frame('9'));
+        final region = tester.getRect(find.byType(LcdReadout));
+        final bodyLeft = region.left + region.width * .23;
+        final label = tester.getRect(find.text('mm'));
+        final available = region.right - bodyLeft - label.width;
+        final expectedLeft = bodyLeft + available * (alignment.x + 1) / 2;
+        expect(label.left, closeTo(expectedLeft, 1e-8));
+        final primary = tester.getRect(readout('9'));
+        expect(
+          tester.widget<LcdText>(readout('9')).alignment,
+          Alignment.centerRight,
+        );
+
+        for (final value in ['99', '100', '1000']) {
+          await tester.pumpWidget(frame(value));
+          expect(tester.getRect(find.text('mm')), label);
+          expect(tester.getRect(readout(value)), primary);
+          expect(tester.takeException(), isNull);
+        }
+      }
+    }
+  });
+
   testWidgets('unit reservation keeps the primary digit slot stable', (
     tester,
   ) async {

@@ -49,6 +49,7 @@ lcd_display/
 │   └── src/
 ├── test/
 ├── example/
+│   ├── README.md
 │   ├── godox/
 │   ├── font_showcase/
 │   ├── layout_showcase/
@@ -72,27 +73,21 @@ locally when needed rather than maintained in the package repository.
 
 ## Installation
 
-Add the package to your application's `pubspec.yaml`:
+Install the published package with:
+
+```bash
+flutter pub add lcd_display
+```
+
+Or add it to your application's `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  lcd_display:
-    git:
-      url: https://github.com/OWNER/lcd_display.git
-      ref: RELEASE_TAG
+  lcd_display: ^0.1.0
 ```
 
-Replace `OWNER` and `RELEASE_TAG` with the actual repository owner and
-published release tag.
-
-Then run:
-
-```bash
-flutter pub get
-```
-
-Pinning a release tag rather than depending on the `main` branch provides
-reproducible dependency resolution.
+Then run `flutter pub get`. For development from Git, the source repository
+is [rbuck/lcd_display](https://github.com/rbuck/lcd_display).
 
 ## Basic usage
 
@@ -771,6 +766,22 @@ make run-performance_showcase
 
 The Makefile targets generate Android platform runners when needed.
 
+To view every stock layout and the custom layout with the approved
+Reflective material and cached bitmap optics:
+
+```bash
+make run-layout_showcase MATERIAL=reflective
+```
+
+The ordinary command (or `MATERIAL=flat`) retains the original smooth
+appearance. To capture screenshots, select the desired font, layout and
+reading and allow the static optical layers to finish loading. For a manual
+run from `example/layout_showcase`, pass
+`flutter run --dart-define=LCD_MATERIAL=reflective`.
+
+See the [example index](example/README.md) for a minimal usage example
+and links to all four applications.
+
 Alternatively, generate the platform runner manually. For example:
 
 ```bash
@@ -861,6 +872,19 @@ cd example/font_showcase
 flutter test
 flutter analyze
 ```
+
+Before publishing a new release, commit and push the release sources so the
+public repository's pubspec matches the package. From a clean working tree:
+
+```bash
+make verify
+dart pub publish --dry-run
+```
+
+If Pana is installed, run `pana .` to review the publication score. Add
+actual screenshot paths to the pubspec's `screenshots` field when preparing
+release images; keep those files small because they are distributed with
+the package.
 
 ## Dependencies
 

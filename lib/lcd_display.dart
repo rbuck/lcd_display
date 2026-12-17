@@ -1,3 +1,7 @@
+/// Segmented LCD fonts, optical materials, numeric readouts and instrument
+/// layouts for Flutter.
+library;
+
 export 'src/lcd_annunciator.dart';
 export 'src/lcd_canvas.dart';
 export 'src/lcd_diagnostics.dart';

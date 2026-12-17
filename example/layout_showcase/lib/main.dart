@@ -2,12 +2,22 @@ import 'package:lcd_display/lcd_display.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Starts the example application.
-void main() => runApp(const LayoutShowcaseApp());
+void main() {
+  const material = String.fromEnvironment('LCD_MATERIAL', defaultValue: 'flat');
+  runApp(
+    const LayoutShowcaseApp(
+      material: material == 'reflective' ? LcdMaterial.reflective : null,
+    ),
+  );
+}
 
 /// Compares the available instrument layouts.
 class LayoutShowcaseApp extends StatelessWidget {
   /// Creates the example application.
-  const LayoutShowcaseApp({super.key});
+  const LayoutShowcaseApp({super.key, this.material});
+
+  /// Optional optical preset; null preserves the original showcase appearance.
+  final LcdMaterial? material;
 
   /// Builds the example interface.
   @override
@@ -15,14 +25,16 @@ class LayoutShowcaseApp extends StatelessWidget {
     title: 'LCD layouts',
     debugShowCheckedModeBanner: false,
     theme: ThemeData.dark(),
-    home: const _Gallery(),
+    home: _Gallery(material: material),
   );
 }
 
 /// Interactive gallery of LCD display configurations.
 class _Gallery extends StatefulWidget {
   /// Creates the gallery widget.
-  const _Gallery();
+  const _Gallery({required this.material});
+
+  final LcdMaterial? material;
 
   /// Creates the state for gallery preferences.
   @override
@@ -162,6 +174,10 @@ class _GalleryState extends State<_Gallery> {
   /// Builds the layout gallery and its example controls.
   @override
   Widget build(BuildContext context) {
+    final material = widget.material;
+    final lcdTheme = material == null
+        ? LcdThemeData(font: _font)
+        : LcdThemeData.material(font: _font, material: material);
     return Scaffold(
       appBar: AppBar(title: const Text('LCD layout showcase')),
       body: SafeArea(
@@ -233,7 +249,7 @@ class _GalleryState extends State<_Gallery> {
                 ),
                 const SizedBox(height: 8),
                 LcdTheme(
-                  data: LcdThemeData(font: _font),
+                  data: lcdTheme,
                   child: LcdInstrumentLayout(
                     layout: layout,
                     annunciators: _annunciators(),
@@ -259,10 +275,7 @@ class _GalleryState extends State<_Gallery> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
-              LcdTheme(
-                data: LcdThemeData(font: _font),
-                child: _customLayout(),
-              ),
+              LcdTheme(data: lcdTheme, child: _customLayout()),
             ],
           ],
         ),

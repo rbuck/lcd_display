@@ -47,7 +47,9 @@ jobs:
 
       - name: Verify examples
         run: |
-          for example in example/*; do
+          set -e
+          for manifest in example/*/pubspec.yaml; do
+            example="$(dirname "$manifest")"
             echo "Verifying $example"
             (
               cd "$example"

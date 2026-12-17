@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Centralize default LCD colors in an internal palette shared by materials,
   themes and first-party showcases without expanding the public API.

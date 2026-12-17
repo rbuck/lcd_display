@@ -499,6 +499,26 @@ cluster supports a configurable column count. Annunciators reserve the
 larger of their normal and bold text metrics so selection does not shift
 neighboring fields. Applications own all selection state and callbacks.
 
+The `selected` and `highlighted` properties are independent. Selection
+shows the arrow and bold label; highlighting reverses the label ink on
+an energized rectangular background without changing its reserved bounds.
+For example, an instrument can retain its active-mode arrow while using
+the highlighted state only during mode selection:
+
+```dart
+LcdAnnunciator(
+  'DRAW',
+  selected: activeMode == 'DRAW',
+  highlighted: selectingMode && activeMode == 'DRAW',
+  onTap: selectDraw,
+)
+```
+
+Highlighting defaults to false. Its background uses the theme's
+`activeColor`, its text uses `annunciatorHighlightTextColor` (the material's
+light substrate color by default in material themes). Highlighting alone
+does not alter selection semantics or tap behavior.
+
 For flexible or adaptive layouts that do not need a fixed reference grid,
 combine ordinary Flutter layout widgets with `LcdSurface`, `LcdText`,
 `LcdReadout` and individual annunciator labels.
@@ -558,8 +578,8 @@ clockwise from the right), substrate colors, border and corner radius.
 Zero illumination retains the original radial gradient; positive values
 use directional lighting. `LcdMaterial.flat` reproduces the original default
 surface. A zero grain strength omits the image; zero shadow and reflection
-omit the foreground entirely. Unenergized segments remain an independent
-theme option.
+omit the foreground entirely unless an inset perimeter line is enabled.
+Unenergized segments remain an independent theme option.
 
 The edge shadow follows the same light angle as illumination and glass
 reflection. The strongest light-facing recess wall retains the selected
@@ -573,6 +593,37 @@ shared through Flutter's image cache. The glass layer uses bounded gradients
 rather than blurred shadows or offscreen compositing. Both decorations
 are isolated from dynamic digits by the existing repaint boundaries.
 GPU raster caching is engine-managed and must still be measured.
+
+### Inset perimeter line
+
+An optional decorative outline inside the glass is independent of the
+outer `borderColor` and of the layout dividers:
+
+```dart
+final theme = LcdThemeData.material(
+  material: const LcdMaterial(
+    grain: .45,
+    illumination: .65,
+    edgeShadow: .65,
+    reflection: .20,
+    lightAngle: 245,
+    perimeterLine: LcdPerimeterLine(
+      inset: 12,
+      width: 1,
+      color: Color(0x66536047),
+    ),
+  ),
+);
+```
+
+These are the default line parameters; `const LcdPerimeterLine()` enables
+the same outline. Omit `perimeterLine` to keep the original appearance,
+including both stock material presets. Inset measures the clearance to
+the outside of the stroke; width is its thickness. Both are logical units
+(or reference units inside a scaled LCD canvas). The outline follows the
+rounded display geometry and is omitted on displays too small to fit it.
+It is painted in the static glass layer and does not change the layout:
+leave enough clearance with a surface's padding or instrument's margin.
 
 ### Optional cached optical bitmaps
 
@@ -595,10 +646,11 @@ existing image cache. Inside an LCD canvas the bitmap dimensions use the
 actual uniform display scale, including nested canvases; the original
 logical decoration geometry and asset-resolution selection are preserved.
 External transforms outside these canvases are not tracked. The grain, substrate
-gradient and border form one bitmap; the edge shadow and glass reflection
-form a second transparent bitmap above the digits. Simple untextured
-substrates and reflection-only foregrounds retain their original vector
-rendering. The existing `substrate` and `foreground` getters are unchanged.
+gradient and border form one bitmap; the edge shadow, glass reflection and
+optional inset perimeter line form a second transparent bitmap above the
+digits. Simple untextured substrates and reflection-only foregrounds retain
+their original vector rendering. The existing `substrate` and `foreground`
+getters remain available.
 
 The original vector decoration is used while a bitmap is generated, when
 generation fails, or when a layer exceeds 2048 pixels on either axis or
@@ -795,6 +847,16 @@ appearance. To capture screenshots, select the desired font, layout and
 reading and allow the static optical layers to finish loading. For a manual
 run from `example/layout_showcase`, pass
 `flutter run --dart-define=LCD_MATERIAL=reflective`.
+
+The first-party layout showcase also supports an internal Neutral Silver
+palette for visual comparison, independent of the optical material:
+
+```bash
+make run-layout_showcase MATERIAL=reflective PALETTE=silver
+```
+
+Green remains the default. This is a showcase option, not a new public
+palette API.
 
 See the [example index](example/README.md) for a minimal usage example
 and links to all four applications.

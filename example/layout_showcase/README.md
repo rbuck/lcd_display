@@ -14,6 +14,22 @@ The material applies to all stock layouts and the custom layout without
 changing the font, readout geometry, or controls. For screenshots, choose
 a layout and reading, then wait for the optical cache to finish warming.
 
+For the first-party Neutral Silver palette preview, independently select
+the palette and optical material:
+
+```sh
+make run-layout_showcase PALETTE=silver MATERIAL=flat
+make run-layout_showcase PALETTE=silver MATERIAL=reflective
+```
+
+The default is `PALETTE=green`. Palette selection is a showcase option,
+not a public library API. For a manual run, add
+`--dart-define=LCD_PALETTE=silver`.
+
+Use **Highlight selected mode** to compare the active arrow alone with the
+same arrow and a reverse-ink label background. The mode remains selectable
+by tapping the labels in either state.
+
 Or from this directory:
 
 ```sh

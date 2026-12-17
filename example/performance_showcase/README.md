@@ -25,8 +25,9 @@ device-specific speed threshold is enforced by the widget tests.
 Select Flat, Grain, Lighting, Edge shadow, Glass or Reflective (all effects).
 Each isolated preset enables just one optical effect, with the same settings
 as Reflective. Open Materials in the app bar to preview and independently tune
-the optical parameters on a larger display. Preview changes do not affect
-the fixed benchmark presets.
+the optical parameters on a larger display. Toggle **Perimeter line** to
+preview an inset outline, independent of edge shadow and reflection. Preview
+changes do not affect the fixed benchmark presets.
 
 Capture full benchmark results directly in the host terminal:
 
@@ -44,7 +45,8 @@ because the compact benchmark layout differs from the original.
 
 Select Vector or Bitmap beside Start benchmark. Both render the same
 optical preset at the same display dimensions. Bitmap pre-rasterizes
-only textured substrates and foregrounds containing edge shadows.
+only textured substrates and foregrounds containing edge shadows or an inset
+perimeter line.
 The preview also offers a Bitmap optics switch; slider dragging uses
 vector rendering and the bitmap is refreshed on release.
 

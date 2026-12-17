@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcd_display/lcd_display.dart';
+// First-party test of the internal palette preview.
+// ignore: implementation_imports
+import 'package:lcd_display/src/lcd_palette.dart';
 import 'package:lcd_display_layout_showcase_example/main.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,6 +41,59 @@ void main() {
     expectReflective();
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('silver palette preserves geometry and optical settings', (
+    tester,
+  ) async {
+    const palette = LcdPalette.neutralSilver;
+    const insetLine = LcdPerimeterLine(inset: 15, width: 2);
+    for (final material in [
+      LcdMaterial.flat,
+      LcdMaterial.reflective,
+      const LcdMaterial(reflection: .2, perimeterLine: insetLine),
+    ]) {
+      final expected = LcdMaterial(
+        lightColor: palette.substrateLight,
+        darkColor: palette.substrateDark,
+        borderColor: palette.border,
+        cornerRadius: material.cornerRadius,
+        grain: material.grain,
+        illumination: material.illumination,
+        edgeShadow: material.edgeShadow,
+        reflection: material.reflection,
+        lightAngle: material.lightAngle,
+        perimeterLine: material.perimeterLine == null
+            ? null
+            : const LcdPerimeterLine(
+                inset: 15,
+                width: 2,
+                color: Color(0x66777e76),
+              ),
+      );
+      await tester.pumpWidget(LayoutShowcaseApp(material: material));
+      final bounds = tester.getRect(find.byType(LcdInstrumentLayout).first);
+
+      await tester.pumpWidget(
+        LayoutShowcaseApp(material: material, palette: palette),
+      );
+      expect(tester.getRect(find.byType(LcdInstrumentLayout).first), bounds);
+      final themes = tester.widgetList<LcdTheme>(find.byType(LcdTheme));
+      expect(themes, isNotEmpty);
+      for (final theme in themes) {
+        expect(theme.data.surface, expected.cachedSubstrate);
+        expect(theme.data.foreground, expected.cachedForeground);
+        expect(theme.data.activeColor, const Color(0xff222822));
+        expect(theme.data.inactiveColor, palette.inactiveInk);
+        expect(
+          theme.data.annunciatorHighlightTextColor,
+          palette.substrateLight,
+        );
+        expect(theme.data.ghostColor, LcdPalette.transparent);
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('font selection uses a stable preset index', (tester) async {

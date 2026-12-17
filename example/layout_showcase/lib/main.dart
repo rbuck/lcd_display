@@ -1,11 +1,16 @@
 import 'package:lcd_display/lcd_display.dart';
+// First-party showcase: preview internal palettes without exporting them.
+// ignore: implementation_imports
+import 'package:lcd_display/src/lcd_palette.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Starts the example application.
 void main() {
   const material = String.fromEnvironment('LCD_MATERIAL', defaultValue: 'flat');
+  const palette = String.fromEnvironment('LCD_PALETTE', defaultValue: 'green');
   runApp(
     const LayoutShowcaseApp(
+      palette: palette == 'silver' ? LcdPalette.neutralSilver : null,
       material: material == 'reflective' ? LcdMaterial.reflective : null,
     ),
   );
@@ -14,10 +19,13 @@ void main() {
 /// Compares the available instrument layouts.
 class LayoutShowcaseApp extends StatelessWidget {
   /// Creates the example application.
-  const LayoutShowcaseApp({super.key, this.material});
+  const LayoutShowcaseApp({super.key, this.material, this.palette});
 
   /// Optional optical preset; null preserves the original showcase appearance.
   final LcdMaterial? material;
+
+  /// Optional internal color preset for first-party visual testing.
+  final LcdPaletteColors? palette;
 
   /// Builds the example interface.
   @override
@@ -25,16 +33,17 @@ class LayoutShowcaseApp extends StatelessWidget {
     title: 'LCD layouts',
     debugShowCheckedModeBanner: false,
     theme: ThemeData.dark(),
-    home: _Gallery(material: material),
+    home: _Gallery(material: material, palette: palette),
   );
 }
 
 /// Interactive gallery of LCD display configurations.
 class _Gallery extends StatefulWidget {
   /// Creates the gallery widget.
-  const _Gallery({required this.material});
+  const _Gallery({required this.material, required this.palette});
 
   final LcdMaterial? material;
+  final LcdPaletteColors? palette;
 
   /// Creates the state for gallery preferences.
   @override
@@ -51,6 +60,7 @@ class _GalleryState extends State<_Gallery> {
   LcdFont get _font => LcdFonts.all[_fontIndex];
   int _selected = -1;
   bool _photographic = true;
+  bool _highlightMode = false;
   int _mode = 1;
   int _sample = 0;
   static const _modes = ['LENS', 'DRAW', 'XTNS', 'INCR'];
@@ -93,6 +103,7 @@ class _GalleryState extends State<_Gallery> {
       LcdAnnunciator(
         _modes[i],
         selected: _mode == i,
+        highlighted: _highlightMode && _mode == i,
         onTap: () => setState(() => _mode = i),
       ),
   ];
@@ -171,13 +182,49 @@ class _GalleryState extends State<_Gallery> {
     );
   }
 
+  // Recolor the selected optical material without changing its geometry,
+  // lighting, grain or caching policy. This is a first-party preview adapter,
+  // not a new package-level palette selection API.
+  LcdThemeData _theme() {
+    final material = widget.material;
+    final palette = widget.palette;
+    if (palette == null) {
+      return material == null
+          ? LcdThemeData(font: _font)
+          : LcdThemeData.material(font: _font, material: material);
+    }
+    final optics = material ?? LcdMaterial.flat;
+    final line = optics.perimeterLine;
+    return LcdThemeData.material(
+      font: _font,
+      activeColor: palette.activeInk,
+      inactiveColor: palette.inactiveInk,
+      annunciatorHighlightTextColor: palette.substrateLight,
+      material: LcdMaterial(
+        lightColor: palette.substrateLight,
+        darkColor: palette.substrateDark,
+        borderColor: palette.border,
+        cornerRadius: optics.cornerRadius,
+        grain: optics.grain,
+        illumination: optics.illumination,
+        edgeShadow: optics.edgeShadow,
+        reflection: optics.reflection,
+        lightAngle: optics.lightAngle,
+        perimeterLine: line == null
+            ? null
+            : LcdPerimeterLine(
+                inset: line.inset,
+                width: line.width,
+                color: palette.perimeterLine,
+              ),
+      ),
+    );
+  }
+
   /// Builds the layout gallery and its example controls.
   @override
   Widget build(BuildContext context) {
-    final material = widget.material;
-    final lcdTheme = material == null
-        ? LcdThemeData(font: _font)
-        : LcdThemeData.material(font: _font, material: material);
+    final lcdTheme = _theme();
     return Scaffold(
       appBar: AppBar(title: const Text('LCD layout showcase')),
       body: SafeArea(
@@ -239,6 +286,11 @@ class _GalleryState extends State<_Gallery> {
               title: const Text('Photographic fractional stops'),
               value: _photographic,
               onChanged: (v) => setState(() => _photographic = v),
+            ),
+            SwitchListTile(
+              title: const Text('Highlight selected mode'),
+              value: _highlightMode,
+              onChanged: (v) => setState(() => _highlightMode = v),
             ),
             for (final layout in LcdLayout.values)
               if (_selected == -1 || _selected == layout.index) ...[

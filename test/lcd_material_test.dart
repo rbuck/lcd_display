@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcd_display/lcd_display.dart';
+import 'package:lcd_display/src/lcd_palette.dart';
 
 /// Verifies optical material parameters and rendering.
 void main() {
@@ -10,6 +11,44 @@ void main() {
     expect(LcdMaterial.flat.substrate, const LcdThemeData().surface);
     expect(LcdMaterial.flat.foreground, isNull);
   });
+
+  test('default palette preserves the published colors', () {
+    const material = LcdMaterial.flat;
+    const theme = LcdThemeData();
+    expect(material.lightColor, const Color(0xffa6b08f));
+    expect(material.darkColor, const Color(0xff8f9b7e));
+    expect(material.borderColor, const Color(0xff536047));
+    expect(theme.activeColor, const Color(0xff172016));
+    expect(theme.inactiveColor, const Color(0xff69765c));
+    expect(theme.ghostColor, const Color(0x00000000));
+    expect(theme.annunciatorHighlightTextColor, material.lightColor);
+    expect(const LcdPerimeterLine().color, const Color(0x66536047));
+  });
+
+  test(
+    'internal palette presets keep green defaults and distinct silver ink',
+    () {
+      const green = LcdPalette.classicGreen;
+      const silver = LcdPalette.neutralSilver;
+      expect(green.substrateLight, LcdMaterial.flat.lightColor);
+      expect(green.substrateDark, LcdMaterial.flat.darkColor);
+      expect(green.activeInk, const LcdThemeData().activeColor);
+      expect(green.inactiveInk, const LcdThemeData().inactiveColor);
+      expect(green.border, LcdMaterial.flat.borderColor);
+      expect(green.perimeterLine, const LcdPerimeterLine().color);
+      expect(silver, isNot(green));
+      expect(
+        silver.substrateLight.computeLuminance(),
+        greaterThan(silver.substrateDark.computeLuminance()),
+      );
+      expect(
+        silver.activeInk.computeLuminance(),
+        lessThan(silver.inactiveInk.computeLuminance()),
+      );
+      expect(silver.ghostSegment.a, green.ghostSegment.a);
+      expect(silver.subtleGhostSegment.a, green.subtleGhostSegment.a);
+    },
+  );
 
   test('grain is an optional shared repeating image', () {
     const material = LcdMaterial(grain: .45);
@@ -39,6 +78,81 @@ void main() {
     );
     expect(first.substrate, LcdMaterial.flat.substrate);
   });
+
+  test('perimeter line is opt-in and part of the foreground cache key', () {
+    const line = LcdPerimeterLine();
+    const material = LcdMaterial(perimeterLine: line);
+    const equal = LcdMaterial(perimeterLine: LcdPerimeterLine());
+    expect(material.substrate, LcdMaterial.flat.substrate);
+    expect(LcdMaterial.flat.perimeterLine, isNull);
+    expect(LcdMaterial.reflective.perimeterLine, isNull);
+    expect(material.foreground, equal.foreground);
+    expect(material.foreground.hashCode, equal.foreground.hashCode);
+    expect(material.cachedForeground, equal.cachedForeground);
+    expect(material.cachedForeground, isNot(material.foreground));
+    for (final changed in [
+      const LcdPerimeterLine(inset: 13),
+      const LcdPerimeterLine(width: 2),
+      const LcdPerimeterLine(color: Color(0xff000000)),
+    ]) {
+      expect(changed, isNot(line));
+      final replacement = LcdMaterial(perimeterLine: changed);
+      expect(replacement.foreground, isNot(material.foreground));
+      expect(replacement.cachedForeground, isNot(material.cachedForeground));
+    }
+  });
+
+  test(
+    'perimeter stroke follows the inset and skips undersized areas',
+    () async {
+      const material = LcdMaterial(
+        perimeterLine: LcdPerimeterLine(width: 2, color: Color(0xff000000)),
+      );
+      Future<void> inspect(
+        Size size,
+        void Function(int Function(int, int)) check,
+      ) async {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        canvas.drawColor(const Color(0xffffffff), BlendMode.src);
+        final painter = material.foreground!.createBoxPainter();
+        painter.paint(canvas, Offset.zero, ImageConfiguration(size: size));
+        painter.dispose();
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(
+          size.width.toInt(),
+          size.height.toInt(),
+        );
+        try {
+          final bytes = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          check((x, y) => bytes.getUint8((y * image.width + x) * 4));
+        } finally {
+          image.dispose();
+          picture.dispose();
+        }
+      }
+
+      await inspect(const Size(96, 72), (red) {
+        expect(red(48, 12), 0);
+        expect(red(12, 36), 0);
+        expect(red(83, 36), 0);
+        expect(red(48, 59), 0);
+        expect(red(48, 11), 255);
+        expect(red(48, 14), 255);
+        expect(red(48, 36), 255);
+        expect(red(12, 12), 255);
+      });
+      await inspect(const Size(20, 20), (red) {
+        for (var y = 0; y < 20; y++) {
+          for (var x = 0; x < 20; x++) {
+            expect(red(x, y), 255);
+          }
+        }
+      });
+    },
+  );
 
   test('reflective preset uses the approved optical strengths', () {
     const material = LcdMaterial.reflective;
@@ -141,6 +255,7 @@ void main() {
       diagnostics: diagnostics,
       labelStyle: label,
       annunciatorStyle: annunciator,
+      annunciatorHighlightTextColor: active,
     );
     expect(cached.surface, material.cachedSubstrate);
     expect(cached.foreground, material.cachedForeground);
@@ -151,6 +266,7 @@ void main() {
     expect(cached.diagnostics, same(diagnostics));
     expect(cached.labelStyle, label);
     expect(cached.annunciatorStyle, annunciator);
+    expect(cached.annunciatorHighlightTextColor, active);
 
     final vector = LcdThemeData.material(
       material: material,
@@ -158,6 +274,7 @@ void main() {
     );
     expect(vector.surface, material.substrate);
     expect(vector.foreground, material.foreground);
+    expect(vector.annunciatorHighlightTextColor, material.lightColor);
     final flat = LcdThemeData.material(material: LcdMaterial.flat);
     const defaults = LcdThemeData();
     expect(flat.surface, defaults.surface);
@@ -168,6 +285,10 @@ void main() {
     expect(flat.ghostColor, defaults.ghostColor);
     expect(flat.labelStyle, defaults.labelStyle);
     expect(flat.annunciatorStyle, defaults.annunciatorStyle);
+    expect(
+      flat.annunciatorHighlightTextColor,
+      defaults.annunciatorHighlightTextColor,
+    );
     expect(flat.diagnostics, defaults.diagnostics);
   });
 
@@ -178,6 +299,7 @@ void main() {
       illumination: .65,
       edgeShadow: .35,
       reflection: .18,
+      perimeterLine: LcdPerimeterLine(),
     );
     final diagnostics = LcdDiagnostics();
     final value = ValueNotifier('123');

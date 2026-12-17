@@ -3,6 +3,38 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import 'lcd_optical_raster.dart';
+import 'lcd_palette.dart';
+
+/// An optional decorative outline inside the LCD glass.
+@immutable
+class LcdPerimeterLine {
+  /// Defines the inset, stroke width and ink color in LCD coordinates.
+  const LcdPerimeterLine({
+    this.inset = 12,
+    this.width = 1,
+    this.color = LcdPalette.perimeterLine,
+  }) : assert(inset >= 0 && inset < double.infinity),
+       assert(width > 0 && width < double.infinity);
+
+  /// Clearance from the display boundary to the outside of the stroke.
+  final double inset;
+
+  /// Stroke thickness in logical LCD units.
+  final double width;
+
+  /// Outline color, including opacity.
+  final Color color;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LcdPerimeterLine &&
+      inset == other.inset &&
+      width == other.width &&
+      color == other.color;
+
+  @override
+  int get hashCode => Object.hash(inset, width, color);
+}
 
 /// Optical parameters for a reflective LCD, independent of its content.
 ///
@@ -16,15 +48,16 @@ class LcdMaterial {
   /// Zero illumination preserves the original radial substrate gradient.
   /// [lightAngle] locates the light source clockwise from the right (degrees).
   const LcdMaterial({
-    this.lightColor = const Color(0xffa6b08f),
-    this.darkColor = const Color(0xff8f9b7e),
-    this.borderColor = const Color(0xff536047),
+    this.lightColor = LcdPalette.substrateLight,
+    this.darkColor = LcdPalette.substrateDark,
+    this.borderColor = LcdPalette.border,
     this.cornerRadius = 10,
     this.grain = 0,
     this.illumination = 0,
     this.edgeShadow = 0,
     this.reflection = 0,
     this.lightAngle = 245,
+    this.perimeterLine,
   }) : assert(cornerRadius >= 0 && cornerRadius < double.infinity),
        assert(grain >= 0 && grain <= 1),
        assert(illumination >= 0 && illumination <= 1),
@@ -49,7 +82,7 @@ class LcdMaterial {
   /// The darker end of the substrate color range.
   final Color darkColor;
 
-  /// Color of the thin perimeter line.
+  /// Color of the thin outer border.
   final Color borderColor;
 
   /// Exterior corner radius in logical pixels.
@@ -72,6 +105,12 @@ class LcdMaterial {
 
   /// Clockwise angle of the light source from the right, in degrees.
   final double lightAngle;
+
+  /// Optional rounded inset outline, independent of the outer border.
+  ///
+  /// Painted above the content with the static glass optics. It does not
+  /// impose content padding; layouts should leave suitable clearance.
+  final LcdPerimeterLine? perimeterLine;
 
   Alignment get _direction {
     final radians = lightAngle * math.pi / 180;
@@ -119,11 +158,11 @@ class LcdMaterial {
 
   /// Opt-in cached foreground. Simple reflections stay vector.
   ///
-  /// The existing shadow and glass are rasterized together, preserving their
-  /// ordering above the characters. No additional layer is introduced.
+  /// Shadows, glass and the optional perimeter line are rasterized together,
+  /// preserving their ordering above the characters. No extra layer is added.
   Decoration? get cachedForeground {
     final decoration = foreground;
-    return decoration == null || edgeShadow == 0
+    return decoration == null || (edgeShadow == 0 && perimeterLine == null)
         ? decoration
         : OpticalRasterDecoration(decoration);
   }
@@ -135,30 +174,34 @@ class LcdMaterial {
   static ({int requests, int builds, int completed, int failures, int bytes})
   get rasterStats => OpticalRasterDecoration.stats;
 
-  /// Optional static foreground. Null when both optical effects are disabled.
-  Decoration? get foreground => edgeShadow == 0 && reflection == 0
+  /// Optional static foreground. Null when all foreground effects are disabled.
+  Decoration? get foreground =>
+      edgeShadow == 0 && reflection == 0 && perimeterLine == null
       ? null
       : _GlassDecoration(
           radius: cornerRadius,
           edgeShadow: edgeShadow,
           reflection: reflection,
           direction: _direction,
+          perimeterLine: perimeterLine,
         );
 }
 
-/// Draws only bounded gradients; no blur, offscreen layer or per-pixel work.
+/// Draws bounded gradients and an optional outline without per-pixel work.
 class _GlassDecoration extends Decoration {
   const _GlassDecoration({
     required this.radius,
     required this.edgeShadow,
     required this.reflection,
     required this.direction,
+    required this.perimeterLine,
   });
 
   final double radius;
   final double edgeShadow;
   final double reflection;
   final Alignment direction;
+  final LcdPerimeterLine? perimeterLine;
 
   @override
   BoxPainter createBoxPainter([VoidCallback? onChanged]) =>
@@ -170,10 +213,12 @@ class _GlassDecoration extends Decoration {
       radius == other.radius &&
       edgeShadow == other.edgeShadow &&
       reflection == other.reflection &&
-      direction == other.direction;
+      direction == other.direction &&
+      perimeterLine == other.perimeterLine;
 
   @override
-  int get hashCode => Object.hash(radius, edgeShadow, reflection, direction);
+  int get hashCode =>
+      Object.hash(radius, edgeShadow, reflection, direction, perimeterLine);
 }
 
 class _GlassPainter extends BoxPainter {
@@ -216,7 +261,7 @@ class _GlassPainter extends BoxPainter {
         paint.shader = LinearGradient(
           begin: begin,
           end: end,
-          colors: [shadow(begin), const Color(0x00000000)],
+          colors: [shadow(begin), LcdPalette.transparent],
         ).createShader(bounds);
         canvas.drawRect(bounds, paint);
       }
@@ -249,11 +294,33 @@ class _GlassPainter extends BoxPainter {
         end: -decoration.direction,
         colors: [
           Color.fromARGB((decoration.reflection * 100).round(), 255, 255, 255),
-          const Color(0x00ffffff),
+          LcdPalette.transparentWhite,
         ],
         stops: const [0, .65],
       ).createShader(rect);
       canvas.drawRRect(outline, paint);
+    }
+
+    final line = decoration.perimeterLine;
+    if (line != null) {
+      // The inset describes the outside edge, not the stroke centerline.
+      // Omit the line if the remaining interior cannot contain the stroke.
+      if (size.shortestSide <= 2 * (line.inset + line.width)) return;
+      final pathBounds = rect.deflate(line.inset + line.width / 2);
+      final lineRadius = Radius.circular(
+        math.min(decoration.radius, pathBounds.shortestSide / 2),
+      );
+      canvas.save();
+      canvas.clipRRect(outline);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(pathBounds, lineRadius),
+        paint
+          ..shader = null
+          ..color = line.color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = line.width,
+      );
+      canvas.restore();
     }
   }
 }

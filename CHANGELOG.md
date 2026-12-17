@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Centralize default LCD colors in an internal palette shared by materials,
+  themes and first-party showcases without expanding the public API.
+- Add an internal Neutral Silver palette with an opt-in layout showcase
+  preview; retain the original green defaults.
+- Add independent annunciator highlighting with reversed label ink and stable
+  label geometry, separate from the selected-mode arrow.
+- Add optional inset LCD perimeter outlines with configurable inset, width
+  and color, integrated with the static optical bitmap cache.
+- Add showcase controls and regression tests for both appearance options.
+
 ## 0.2.0
 
 - Add independent unit-label alignment to numeric readouts with

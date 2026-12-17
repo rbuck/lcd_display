@@ -13,7 +13,11 @@ void main() {
   test(
     'equal optical layers share a raster and resizing selects a new one',
     () async {
-      const material = LcdMaterial(edgeShadow: .57, reflection: .13);
+      const material = LcdMaterial(
+        edgeShadow: .57,
+        reflection: .13,
+        perimeterLine: LcdPerimeterLine(),
+      );
       const configuration = ImageConfiguration(
         size: Size(91, 73),
         devicePixelRatio: 1,
@@ -60,7 +64,14 @@ void main() {
               format: ui.ImageByteFormat.rawRgba,
             ))!;
             final values = [
-              for (final (x, y) in [(45, 1), (1, 36), (45, 36), (45, 71)])
+              for (final (x, y) in [
+                (45, 1),
+                (1, 36),
+                (45, 12),
+                (12, 36),
+                (45, 36),
+                (45, 71),
+              ])
                 bytes.getUint8((y * 91 + x) * 4),
             ];
             image.dispose();
@@ -142,6 +153,32 @@ void main() {
     expect(result.builds - initial.builds, 3);
     expect(result.completed - initial.completed, 3);
     expect(result.bytes - initial.bytes, 83 * 67 * 4 * (1 + 4 + 4));
+  });
+
+  test('changing only the perimeter line resolves a new bitmap', () async {
+    const first = LcdMaterial(perimeterLine: LcdPerimeterLine());
+    const second = LcdMaterial(perimeterLine: LcdPerimeterLine(width: 2));
+    const config = ImageConfiguration(size: Size(97, 79), devicePixelRatio: 1);
+    final initial = LcdMaterial.rasterStats;
+    var ready = Completer<void>();
+    void onReady() {
+      if (!ready.isCompleted) ready.complete();
+    }
+
+    final painter = first.cachedForeground!.createBoxPainter(onReady);
+    final replacement = second.cachedForeground!.createBoxPainter(onReady);
+    try {
+      await _recordAndWait(painter, config, ready);
+      ready = Completer<void>();
+      await _recordAndWait(replacement, config, ready);
+    } finally {
+      painter.dispose();
+      replacement.dispose();
+    }
+    final result = LcdMaterial.rasterStats;
+    expect(result.requests - initial.requests, 2);
+    expect(result.builds - initial.builds, 2);
+    expect(result.completed - initial.completed, 2);
   });
 
   test('superseded and disposed painters ignore pending images', () async {

@@ -1,4 +1,7 @@
 import 'package:lcd_display/lcd_display.dart';
+// First-party showcase: share the internal palette without exporting it.
+// ignore: implementation_imports
+import 'package:lcd_display/src/lcd_palette.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Interactive optical tuning, separate from the timed workload.
@@ -17,6 +20,7 @@ class _MaterialPreviewState extends State<MaterialPreview> {
   double _glass = LcdMaterial.reflective.reflection;
   double _angle = LcdMaterial.reflective.lightAngle;
   bool _ghosts = false;
+  bool _perimeterLine = false;
   bool _cachedOptics = false;
   bool _tuning = false;
 
@@ -49,6 +53,7 @@ class _MaterialPreviewState extends State<MaterialPreview> {
       edgeShadow: _edge,
       reflection: _glass,
       lightAngle: _angle,
+      perimeterLine: _perimeterLine ? const LcdPerimeterLine() : null,
     );
     final useBitmap = _cachedOptics && !_tuning;
     return Scaffold(
@@ -67,8 +72,8 @@ class _MaterialPreviewState extends State<MaterialPreview> {
                     ? material.cachedForeground
                     : material.foreground,
                 ghostColor: _ghosts
-                    ? const Color(0x30707a5d)
-                    : const Color(0x00000000),
+                    ? LcdPalette.ghostSegment
+                    : LcdPalette.transparent,
               ),
               child: const LcdSurface(
                 padding: EdgeInsets.all(16),
@@ -107,6 +112,11 @@ class _MaterialPreviewState extends State<MaterialPreview> {
               onChanged: (v) => setState(() => _ghosts = v),
             ),
             SwitchListTile(
+              title: const Text('Perimeter line'),
+              value: _perimeterLine,
+              onChanged: (v) => setState(() => _perimeterLine = v),
+            ),
+            SwitchListTile(
               title: const Text('Bitmap optics'),
               value: _cachedOptics,
               onChanged: (v) => setState(() => _cachedOptics = v),
@@ -137,6 +147,7 @@ class _MaterialPreviewState extends State<MaterialPreview> {
       _edge = material.edgeShadow;
       _glass = material.reflection;
       _angle = material.lightAngle;
+      _perimeterLine = material.perimeterLine != null;
     });
   }
 }

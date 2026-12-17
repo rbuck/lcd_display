@@ -530,6 +530,71 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('annunciator highlighting is independent and stable', (
+    tester,
+  ) async {
+    const theme = LcdThemeData(
+      annunciatorHighlightTextColor: Color(0xffe0eacb),
+    );
+    var taps = 0;
+    Rect? bounds;
+    Rect? labelBounds;
+    for (final selected in [false, true]) {
+      for (final highlighted in [false, true]) {
+        await tester.pumpWidget(
+          host(
+            LcdTheme(
+              data: theme,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: LcdAnnunciatorLabel(
+                  annunciator: LcdAnnunciator(
+                    'DRAW',
+                    selected: selected,
+                    highlighted: highlighted,
+                    onTap: () => taps++,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final label = find.byType(LcdAnnunciatorLabel);
+        final box = find.descendant(
+          of: label,
+          matching: find.byType(DecoratedBox),
+        );
+        bounds ??= tester.getRect(label);
+        labelBounds ??= tester.getRect(box);
+        expect(tester.getRect(label), bounds);
+        expect(tester.getRect(box), labelBounds);
+        final decoration =
+            tester.widget<DecoratedBox>(box).decoration as BoxDecoration;
+        expect(decoration.color, highlighted ? theme.activeColor : null);
+        final text = tester.widget<Text>(find.text('DRAW'));
+        expect(
+          text.style!.color,
+          highlighted
+              ? theme.annunciatorHighlightTextColor
+              : selected
+              ? theme.activeColor
+              : theme.inactiveColor,
+        );
+        expect(
+          find.descendant(of: label, matching: find.byType(CustomPaint)),
+          selected ? findsOneWidget : findsNothing,
+        );
+        final semantics = tester.widget<Semantics>(
+          find.descendant(of: label, matching: find.byType(Semantics)),
+        );
+        expect(semantics.properties.selected, selected);
+        await tester.tap(find.text('DRAW'));
+        expect(tester.takeException(), isNull);
+      }
+    }
+    expect(taps, 4);
+  });
+
   testWidgets('annunciator groups support application-defined counts', (
     tester,
   ) async {

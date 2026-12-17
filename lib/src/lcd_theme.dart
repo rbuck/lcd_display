@@ -4,6 +4,7 @@ import 'lcd_diagnostics.dart';
 import 'lcd_font.dart';
 import 'lcd_material.dart';
 import 'lcd_optical_raster.dart';
+import 'lcd_palette.dart';
 
 /// Optical appearance independent of the font and readout layout.
 @immutable
@@ -11,21 +12,22 @@ class LcdThemeData {
   /// Creates the optical theme and default font for an LCD.
   const LcdThemeData({
     this.font = LcdFonts.flash,
-    this.activeColor = _defaultActiveColor,
-    this.inactiveColor = _defaultInactiveColor,
-    this.ghostColor = _defaultGhostColor,
+    this.activeColor = LcdPalette.activeInk,
+    this.inactiveColor = LcdPalette.inactiveInk,
+    this.ghostColor = LcdPalette.transparent,
     this.surface = const BoxDecoration(
       gradient: RadialGradient(
         radius: .85,
-        colors: [Color(0xffa6b08f), Color(0xff8f9b7e)],
+        colors: [LcdPalette.substrateLight, LcdPalette.substrateDark],
       ),
       borderRadius: BorderRadius.all(Radius.circular(10)),
-      border: Border.fromBorderSide(BorderSide(color: Color(0xff536047))),
+      border: Border.fromBorderSide(BorderSide(color: LcdPalette.border)),
     ),
     this.foreground,
     this.diagnostics,
     this.labelStyle = _defaultLabelStyle,
     this.annunciatorStyle = _defaultAnnunciatorStyle,
+    this.annunciatorHighlightTextColor = LcdPalette.substrateLight,
   });
 
   /// Creates a theme from a material, using cached optics by default.
@@ -37,20 +39,20 @@ class LcdThemeData {
     required LcdMaterial material,
     bool cacheOptics = true,
     this.font = LcdFonts.flash,
-    this.activeColor = _defaultActiveColor,
-    this.inactiveColor = _defaultInactiveColor,
-    this.ghostColor = _defaultGhostColor,
+    this.activeColor = LcdPalette.activeInk,
+    this.inactiveColor = LcdPalette.inactiveInk,
+    this.ghostColor = LcdPalette.transparent,
     this.diagnostics,
     this.labelStyle = _defaultLabelStyle,
     this.annunciatorStyle = _defaultAnnunciatorStyle,
-  }) : surface = cacheOptics ? material.cachedSubstrate : material.substrate,
+    Color? annunciatorHighlightTextColor,
+  }) : annunciatorHighlightTextColor =
+           annunciatorHighlightTextColor ?? material.lightColor,
+       surface = cacheOptics ? material.cachedSubstrate : material.substrate,
        foreground = cacheOptics
            ? material.cachedForeground
            : material.foreground;
 
-  static const _defaultActiveColor = Color(0xff172016);
-  static const _defaultInactiveColor = Color(0xff69765c);
-  static const _defaultGhostColor = Color(0x00000000);
   static const _defaultLabelStyle = TextStyle(
     fontSize: 20,
     letterSpacing: 2,
@@ -90,6 +92,12 @@ class LcdThemeData {
 
   /// Typography for mode annunciators.
   final TextStyle annunciatorStyle;
+
+  /// Text color on a highlighted annunciator's [activeColor] background.
+  ///
+  /// Material themes default to the material's light substrate color.
+  /// Override for custom decorations or negative-display palettes.
+  final Color annunciatorHighlightTextColor;
 }
 
 /// Supplies font and optics to descendant LCD widgets.

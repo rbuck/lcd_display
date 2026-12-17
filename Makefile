@@ -2,6 +2,7 @@
 
 EXAMPLES := godox font_showcase layout_showcase performance_showcase
 MATERIAL ?= flat
+PALETTE ?= green
 
 #:help: help        | Displays the GNU makefile help
 .PHONY: help
@@ -55,11 +56,12 @@ run-godox:
 run-font_showcase:
 	@cd example/font_showcase && if [ ! -d android ]; then flutter create --platforms android --project-name lcd_display_font_showcase_example .; fi && flutter run
 
-#:help: run-layout_showcase | Runs the layout showcase (MATERIAL=flat or reflective)
+#:help: run-layout_showcase | Runs the layout showcase (MATERIAL=flat|reflective PALETTE=green|silver)
 .PHONY: run-layout_showcase
 run-layout_showcase:
 	@case "$(MATERIAL)" in flat|reflective) ;; *) echo "MATERIAL must be flat or reflective" >&2; exit 2;; esac
-	@cd example/layout_showcase && if [ ! -d android ]; then flutter create --platforms android --project-name lcd_display_layout_showcase_example .; fi && flutter run --dart-define=LCD_MATERIAL=$(MATERIAL)
+	@case "$(PALETTE)" in green|silver) ;; *) echo "PALETTE must be green or silver" >&2; exit 2;; esac
+	@cd example/layout_showcase && if [ ! -d android ]; then flutter create --platforms android --project-name lcd_display_layout_showcase_example .; fi && flutter run --dart-define=LCD_MATERIAL=$(MATERIAL) --dart-define=LCD_PALETTE=$(PALETTE)
 
 #:help: run-performance_showcase | Runs the LCD performance benchmark in profile mode
 .PHONY: run-performance_showcase

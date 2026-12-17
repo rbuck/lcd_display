@@ -7,8 +7,13 @@ import 'lcd_theme.dart';
 /// Presentation-only mode label, optionally interactive.
 @immutable
 class LcdAnnunciator {
-  /// Creates a mode label with optional selection and tap behavior.
-  const LcdAnnunciator(this.label, {this.selected = false, this.onTap});
+  /// Creates a mode label with independent selection, highlighting and taps.
+  const LcdAnnunciator(
+    this.label, {
+    this.selected = false,
+    this.highlighted = false,
+    this.onTap,
+  });
 
   /// Text shown on the instrument.
   final String label;
@@ -16,11 +21,17 @@ class LcdAnnunciator {
   /// Whether the mode is currently selected.
   final bool selected;
 
+  /// Whether to illuminate a rectangular background behind the label.
+  ///
+  /// Independent of [selected], which controls the arrow and bold text.
+  /// Highlighting is visual only and does not change the selected state.
+  final bool highlighted;
+
   /// Optional callback invoked when the label is tapped.
   final VoidCallback? onTap;
 }
 
-/// Shows an annunciator without altering its size when selected.
+/// Shows an annunciator without altering its size when selected or highlighted.
 class LcdAnnunciatorLabel extends StatefulWidget {
   /// Creates a label for the supplied annunciator.
   const LcdAnnunciatorLabel({super.key, required this.annunciator});
@@ -112,17 +123,24 @@ class _LcdAnnunciatorLabelState extends State<LcdAnnunciatorLabel> {
               child: SizedBox(
                 width: reserved.width,
                 height: reserved.height,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    annunciator.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.annunciatorStyle.copyWith(
-                      color: color,
-                      fontWeight: annunciator.selected
-                          ? FontWeight.bold
-                          : FontWeight.normal,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: annunciator.highlighted ? theme.activeColor : null,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      annunciator.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.annunciatorStyle.copyWith(
+                        color: annunciator.highlighted
+                            ? theme.annunciatorHighlightTextColor
+                            : color,
+                        fontWeight: annunciator.selected
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
                     ),
                   ),
                 ),

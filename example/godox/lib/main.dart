@@ -1,4 +1,7 @@
 import 'package:lcd_display/lcd_display.dart';
+// First-party showcase: share the internal palette without exporting it.
+// ignore: implementation_imports
+import 'package:lcd_display/src/lcd_palette.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Starts the example application.
@@ -100,8 +103,8 @@ class _DemoState extends State<_Demo> {
               data: LcdThemeData(
                 font: _font,
                 ghostColor: _ghost
-                    ? const Color(0x24707a5d)
-                    : const Color(0x00000000),
+                    ? LcdPalette.subtleGhostSegment
+                    : LcdPalette.transparent,
               ),
               child: LcdSurface(
                 padding: const EdgeInsets.all(18),

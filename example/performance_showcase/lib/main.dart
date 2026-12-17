@@ -4,6 +4,9 @@ import 'dart:ui' show FramePhase;
 import 'package:flutter/foundation.dart' show debugPrintSynchronously;
 import 'package:flutter/scheduler.dart';
 import 'package:lcd_display/lcd_display.dart';
+// First-party showcase: share the internal palette without exporting it.
+// ignore: implementation_imports
+import 'package:lcd_display/src/lcd_palette.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'material_preview.dart';
@@ -355,8 +358,8 @@ class _BenchmarkState extends State<_Benchmark>
                         ? material.cachedForeground
                         : material.foreground,
                     ghostColor: _ghosts
-                        ? const Color(0x30707a5d)
-                        : const Color(0x00000000),
+                        ? LcdPalette.ghostSegment
+                        : LcdPalette.transparent,
                     diagnostics: _diagnostics,
                   ),
                   child: ValueListenableBuilder<int>(

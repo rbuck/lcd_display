@@ -108,29 +108,51 @@ class _GalleryState extends State<_Gallery> {
       referenceSize: const Size(600, 300),
       children: [
         LcdSlot(
-          rect: const Rect.fromLTWH(16, 12, 568, 44),
-          child: LcdAnnunciatorGroup(
-            arrangement: LcdAnnunciatorArrangement.strip,
-            annunciators: _annunciators(),
-          ),
-        ),
-        LcdSlot(rect: const Rect.fromLTWH(20, 72, 324, 212), child: _result()),
-        const LcdDivider(rect: Rect.fromLTWH(355, 76, 1.4, 204)),
-        LcdSlot(
-          rect: const Rect.fromLTWH(370, 72, 210, 100),
-          child: LcdReadout(
-            value: _input,
-            referenceText: _mode == 3 ? null : '8888',
-            unit: _mode == 3 ? 'STOPS' : 'mm',
-          ),
-        ),
-        const LcdDivider(rect: Rect.fromLTWH(375, 176, 200, 1.4)),
-        LcdSlot(
-          rect: const Rect.fromLTWH(370, 184, 210, 100),
-          child: LcdReadout(
-            value: (sample.$1 + sample.$2).toString(),
-            referenceText: '8888',
-            unit: 'XTNS mm',
+          rect: const Rect.fromLTWH(0, 0, 600, 300),
+          padding: const EdgeInsets.all(20),
+          child: LcdColumn(
+            gap: 20,
+            tracks: [
+              LcdTrack.fixed(
+                extent: 44,
+                child: LcdAnnunciatorGroup(
+                  arrangement: LcdAnnunciatorArrangement.strip,
+                  annunciators: _annunciators(),
+                ),
+              ),
+              LcdTrack.flex(
+                child: LcdRow(
+                  dividerClearance: 20,
+                  tracks: [
+                    LcdTrack.flex(weight: 3, child: _result()),
+                    const LcdTrack.divider(),
+                    LcdTrack.flex(
+                      weight: 2,
+                      child: LcdColumn(
+                        dividerClearance: 20,
+                        tracks: [
+                          LcdTrack.flex(
+                            child: LcdReadout(
+                              value: _input,
+                              referenceText: _mode == 3 ? null : '8888',
+                              unit: _mode == 3 ? 'STOPS' : 'mm',
+                            ),
+                          ),
+                          const LcdTrack.divider(),
+                          LcdTrack.flex(
+                            child: LcdReadout(
+                              value: (sample.$1 + sample.$2).toString(),
+                              referenceText: '8888',
+                              unit: 'XTNS mm',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ],

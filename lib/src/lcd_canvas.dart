@@ -65,7 +65,12 @@ class LcdCanvas extends StatelessWidget {
 /// Place directly in [LcdCanvas.children] or a Flutter [Stack].
 class LcdSlot extends StatelessWidget {
   /// Creates a bounded, positioned display field.
-  const LcdSlot({super.key, required this.rect, required this.child});
+  const LcdSlot({
+    super.key,
+    required this.rect,
+    required this.child,
+    this.padding = EdgeInsets.zero,
+  });
 
   /// Bounds in reference units, before uniform scale.
   final Rect rect;
@@ -73,9 +78,16 @@ class LcdSlot extends StatelessWidget {
   /// Arbitrary content for this field.
   final Widget child;
 
+  /// Additional inset within the rectangle, in reference units.
+  final EdgeInsets padding;
+
   @override
-  Widget build(BuildContext context) =>
-      Positioned.fromRect(rect: rect, child: child);
+  Widget build(BuildContext context) => Positioned.fromRect(
+    rect: rect,
+    child: padding == EdgeInsets.zero
+        ? child
+        : Padding(padding: padding, child: child),
+  );
 }
 
 /// A horizontal or vertical LCD separator in reference coordinates.

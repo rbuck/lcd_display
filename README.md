@@ -48,7 +48,7 @@ lcd_display/
 │   ├── lcd_display.dart
 │   └── src/
 ├── test/
-├── examples/
+├── example/
 │   ├── godox/
 │   ├── font_showcase/
 │   ├── layout_showcase/
@@ -66,7 +66,7 @@ The `lib/` directory contains the public package API and implementation.
 
 The `test/` directory contains the package's unit and widget tests.
 
-The `examples/` directory contains independent demonstration applications
+The `example/` directory contains independent demonstration applications
 and their widget tests. Platform-specific runner projects are generated
 locally when needed rather than maintained in the package repository.
 
@@ -377,19 +377,34 @@ as `+0.3` while retaining the exact fractional value in its application model.
 mode annunciators.
 
 The widget accepts arbitrary input and result widgets and scales a
-689 × 324 reference canvas uniformly. All five presets share 24-unit
-exterior margins, 8-unit field gutters and a
-1.4-unit divider. The remaining extents are derived from proportional
-partitions, computed once rather than on every rebuild. The showcase
-chooses trailing secondary placement for Classic and Stacked; the
-application retains control of readout placement because stock layouts
+689 × 324 reference canvas uniformly. The stock layouts use a common
+box model, with these independently configurable defaults:
+
+| Property | Reference units |
+| --- | ---: |
+| `margin` (each edge) | 24 |
+| `horizontalGap` | 24 |
+| `verticalGap` | 24 |
+| `dividerClearance` (each side) | 24 |
+| `dividerThickness` | 1.4 |
+
+The exterior margin is applied once. Adjacent fields without a divider
+share one gap; a divider replaces the gap with its thickness and
+clearance on both sides. No extra padding is applied to stock tracks.
+Fixed tracks reserve their extents first, and proportional tracks share
+the remaining space using Flutter's normal flex layout. Readouts center
+digits and unit labels within their allotted fields. The Classic lower
+reading centers in the region remaining after the mode column.
+
+The showcase chooses trailing secondary placement for Classic and Stacked;
+the application retains control of readout placement because stock layouts
 accept arbitrary widgets.
 
 Five built-in layouts are available:
 
 | Layout | Characteristics |
 | --- | --- |
-| `classic` | Stacked centered readings with a lower mode column |
+| `classic` | Result above input, with a lower mode column |
 | `sideBySide` | Vertically centered mode column, input, divider, and result |
 | `stacked` | Full-height mode column with stacked readings |
 | `annunciatorStrip` | Horizontal mode annunciators and two numerical columns |
@@ -400,41 +415,64 @@ existing faceplate or application-defined display surface.
 
 ### Application-defined layouts
 
-The five presets are built from reusable reference-coordinate primitives.
-For a custom screen, choose an arbitrary reference size and arrange any
-number of widgets with `LcdCanvas`, `LcdSlot` and `LcdDivider`.
+The five presets are composed from `LcdRow` and `LcdColumn`.
+Build custom layouts with the same primitives, using `LcdTrack.fixed`
+for a fixed reference extent, `LcdTrack.flex` for a weighted share of
+remaining space, and `LcdTrack.divider` for a rule between two fields.
+Each row or column owns its gap, divider clearance and divider thickness.
+Track padding is optional and independent of those shared gaps.
 
 ```dart
 LcdCanvas(
   referenceSize: const Size(600, 280),
   children: [
     LcdSlot(
-      rect: const Rect.fromLTWH(16, 10, 568, 44),
-      child: LcdAnnunciatorGroup(
-        arrangement: LcdAnnunciatorArrangement.strip,
-        annunciators: [
-          const LcdAnnunciator('LENS'),
-          LcdAnnunciator('DRAW', selected: true, onTap: onDraw),
-          const LcdAnnunciator('XTNS'),
+      rect: const Rect.fromLTWH(0, 0, 600, 280),
+      padding: const EdgeInsets.all(20),
+      child: LcdColumn(
+        gap: 20,
+        tracks: [
+          LcdTrack.fixed(
+            extent: 36,
+            child: LcdAnnunciatorGroup(
+              arrangement: LcdAnnunciatorArrangement.strip,
+              annunciators: [
+                const LcdAnnunciator('LENS'),
+                LcdAnnunciator('DRAW', selected: true, onTap: onDraw),
+                const LcdAnnunciator('XTNS'),
+              ],
+            ),
+          ),
+          LcdTrack.flex(
+            child: const LcdRow(
+              dividerClearance: 20,
+              tracks: [
+                LcdTrack.flex(
+                  child: LcdReadout(value: '1', secondary: '+0.3', unit: 'STOPS'),
+                ),
+                LcdTrack.divider(),
+                LcdTrack.flex(
+                  child: LcdReadout(value: '75', unit: 'mm'),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
-    ),
-    const LcdSlot(
-      rect: Rect.fromLTWH(20, 60, 290, 200),
-      child: LcdReadout(value: '1', secondary: '+0.3', unit: 'STOPS'),
-    ),
-    const LcdDivider(rect: Rect.fromLTWH(320, 65, 1.4, 190)),
-    const LcdSlot(
-      rect: Rect.fromLTWH(335, 60, 245, 95),
-      child: LcdReadout(value: '75', unit: 'mm'),
-    ),
-    const LcdSlot(
-      rect: Rect.fromLTWH(335, 165, 245, 95),
-      child: LcdReadout(value: '225', unit: 'mm'),
     ),
   ],
 )
 ```
+
+Rows and columns need bounded space sufficient for their fixed tracks,
+gaps and dividers. A divider must appear between two content tracks.
+Both axes stretch each track to the available cross-axis extent, leaving
+the content widget in control of its alignment. The default order is
+left-to-right and top-to-bottom, suitable for fixed instrument artwork.
+
+Existing custom layouts can still use absolute `LcdSlot` and
+`LcdDivider` rectangles. Slot padding defaults to zero and is optional;
+it can also be used for a single outer inset around a composed layout.
 
 The canvas uniformly fits available space without stretching the glyphs.
 Reference rectangles use the top-left origin; all coordinates, sizes and
@@ -736,7 +774,7 @@ The Makefile targets generate Android platform runners when needed.
 Alternatively, generate the platform runner manually. For example:
 
 ```bash
-cd examples/font_showcase
+cd example/font_showcase
 flutter create --platforms=android .
 flutter pub get
 flutter run
@@ -819,7 +857,7 @@ The checks cover:
 Run individual example tests from their respective directories:
 
 ```bash
-cd examples/font_showcase
+cd example/font_showcase
 flutter test
 flutter analyze
 ```

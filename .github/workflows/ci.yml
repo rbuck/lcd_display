@@ -47,7 +47,7 @@ jobs:
 
       - name: Verify examples
         run: |
-          for example in examples/*; do
+          for example in example/*; do
             echo "Verifying $example"
             (
               cd "$example"

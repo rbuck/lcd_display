@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Compose instrument presets and custom screens from bounded rows, columns,
+  fixed and proportional tracks, with parent-owned gaps and dividers.
+- Make outer margins, horizontal and vertical gaps, divider clearance
+  and divider thickness independent; add optional slot and track padding.
+
 - Keep readout digit height stable when switching notation or hiding a
   secondary value, independently of empty-field position reservation.
 - Use uniform 24-unit exterior margins for all stock layouts.

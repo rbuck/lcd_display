@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'lcd_annunciator.dart';
 import 'lcd_canvas.dart';
+import 'lcd_linear_layout.dart';
 
 /// Alternative arrangements of mode annunciators and two independent readouts.
 enum LcdLayout {
@@ -24,7 +25,7 @@ enum LcdLayout {
 /// Layout-only component for a wide instrument LCD.
 ///
 /// The 689×324 reference canvas is scaled uniformly. All stock arrangements
-/// share exterior margins, a field gutter and divider thickness. The caller
+/// share exterior margins, parent-owned gaps and divider clearance. The caller
 /// supplies arbitrary input and result widgets; the layout has no dependency
 /// on numeric model, units, or operating modes.
 class LcdInstrumentLayout extends StatelessWidget {
@@ -36,7 +37,15 @@ class LcdInstrumentLayout extends StatelessWidget {
     required this.annunciators,
     this.layout = LcdLayout.sideBySide,
     this.showSurface = true,
-  });
+    this.margin = const EdgeInsets.all(24),
+    this.horizontalGap = 24,
+    this.verticalGap = 24,
+    this.dividerClearance = 24,
+    this.dividerThickness = 1.4,
+  }) : assert(horizontalGap >= 0),
+       assert(verticalGap >= 0),
+       assert(dividerClearance >= 0),
+       assert(dividerThickness > 0);
 
   /// Reference canvas size used to preserve display proportions.
   static const referenceSize = Size(689, 324);
@@ -56,167 +65,89 @@ class LcdInstrumentLayout extends StatelessWidget {
   /// Whether to paint the LCD substrate behind the content.
   final bool showSurface;
 
-  // Stock reference rectangles are immutable and shared across readouts.
-  static final _geometry = _stockGeometry();
+  /// Exterior clearance applied once to the entire reference canvas.
+  final EdgeInsets margin;
+
+  /// Shared gap between horizontally adjacent fields without a divider.
+  final double horizontalGap;
+
+  /// Shared gap between vertically adjacent fields without a divider.
+  final double verticalGap;
+
+  /// Clearance on either side of a divider, replacing the ordinary gap.
+  final double dividerClearance;
+
+  /// Visible rule thickness in reference units.
+  final double dividerThickness;
 
   /// Builds the themed display content and its layout.
   @override
   Widget build(BuildContext context) {
-    final geometry = _geometry[layout]!;
-    final modes = LcdSlot(
-      rect: geometry.modes,
-      child: LcdAnnunciatorGroup(
-        annunciators: annunciators,
-        arrangement: geometry.arrangement,
-      ),
+    assert(margin.isNonNegative);
+    final bounds = margin.deflateRect(Offset.zero & referenceSize);
+    assert(!bounds.isEmpty);
+    final modeWidth = bounds.width / 5;
+
+    Widget modes(LcdAnnunciatorArrangement arrangement) => LcdAnnunciatorGroup(
+      annunciators: annunciators,
+      arrangement: arrangement,
     );
-    final inputSlot = LcdSlot(rect: geometry.input, child: input);
-    final resultSlot = LcdSlot(rect: geometry.result, child: result);
-    final divider = LcdDivider(rect: geometry.divider);
+    LcdRow row(List<LcdTrack> tracks) => LcdRow(
+      tracks: tracks,
+      gap: horizontalGap,
+      dividerClearance: dividerClearance,
+      dividerThickness: dividerThickness,
+    );
+    LcdColumn column(List<LcdTrack> tracks) => LcdColumn(
+      tracks: tracks,
+      gap: verticalGap,
+      dividerClearance: dividerClearance,
+      dividerThickness: dividerThickness,
+    );
+    LcdTrack modeColumn() => LcdTrack.fixed(
+      extent: modeWidth,
+      child: modes(LcdAnnunciatorArrangement.column),
+    );
+    final i = LcdTrack.flex(child: input);
+    final r = LcdTrack.flex(child: result);
+    const divider = LcdTrack.divider();
+
+    final content = switch (layout) {
+      LcdLayout.classic => column([
+        r,
+        divider,
+        LcdTrack.flex(child: row([modeColumn(), i])),
+      ]),
+      LcdLayout.sideBySide => row([modeColumn(), i, divider, r]),
+      LcdLayout.stacked => row([
+        modeColumn(),
+        LcdTrack.flex(child: column([r, divider, i])),
+      ]),
+      LcdLayout.annunciatorStrip => column([
+        LcdTrack.fixed(
+          extent: bounds.height / 6,
+          child: modes(LcdAnnunciatorArrangement.strip),
+        ),
+        LcdTrack.flex(child: row([i, divider, r])),
+      ]),
+      LcdLayout.resultPriority => row([
+        LcdTrack.flex(
+          child: column([
+            i,
+            LcdTrack.fixed(
+              extent: bounds.height / 4,
+              child: modes(LcdAnnunciatorArrangement.cluster),
+            ),
+          ]),
+        ),
+        divider,
+        r,
+      ]),
+    };
     return LcdCanvas(
       referenceSize: referenceSize,
       showSurface: showSurface,
-      children: switch (layout) {
-        LcdLayout.classic => [resultSlot, divider, modes, inputSlot],
-        LcdLayout.stacked => [modes, resultSlot, divider, inputSlot],
-        LcdLayout.resultPriority => [inputSlot, modes, divider, resultSlot],
-        _ => [modes, inputSlot, divider, resultSlot],
-      },
+      children: [LcdSlot(rect: bounds, child: content)],
     );
   }
-}
-
-typedef _StockGeometry = ({
-  Rect input,
-  Rect result,
-  Rect modes,
-  Rect divider,
-  LcdAnnunciatorArrangement arrangement,
-});
-
-// Geometry is constructed once, independently of widget rebuilds.
-Map<LcdLayout, _StockGeometry> _stockGeometry() {
-  // Shared construction guides in reference units. All other positions
-  // derive from the usable rectangle and proportional partitions.
-  const margin = 24.0;
-  const gutter = 8.0;
-  const dividerThickness = 1.4;
-  final bounds = Rect.fromLTRB(
-    margin,
-    margin,
-    LcdInstrumentLayout.referenceSize.width - margin,
-    LcdInstrumentLayout.referenceSize.height - margin,
-  );
-  final modeWidth = bounds.width / 5;
-  final modeColumn = Rect.fromLTWH(
-    bounds.left,
-    bounds.top,
-    modeWidth,
-    bounds.height,
-  );
-  final body = Rect.fromLTRB(
-    modeColumn.right + gutter,
-    bounds.top,
-    bounds.right,
-    bounds.bottom,
-  );
-
-  // Each partition reserves identical clearance on either side of its
-  // divider. Equal weights share the remaining extent equally.
-  ({Rect first, Rect divider, Rect second}) split(Rect rect, Axis axis) {
-    final horizontal = axis == Axis.horizontal;
-    final extent = horizontal ? rect.width : rect.height;
-    final half = (extent - 2 * gutter - dividerThickness) / 2;
-    Rect along(double start, double length) => horizontal
-        ? Rect.fromLTWH(rect.left + start, rect.top, length, rect.height)
-        : Rect.fromLTWH(rect.left, rect.top + start, rect.width, length);
-    return (
-      first: along(0, half),
-      divider: along(half + gutter, dividerThickness),
-      second: along(half + 2 * gutter + dividerThickness, half),
-    );
-  }
-
-  final rows = split(bounds, Axis.vertical);
-  final bodyRows = split(body, Axis.vertical);
-  final bodyColumns = split(body, Axis.horizontal);
-
-  final strip = Rect.fromLTWH(
-    bounds.left,
-    bounds.top,
-    bounds.width,
-    bounds.height / 6,
-  );
-  final stripColumns = split(
-    Rect.fromLTRB(
-      bounds.left,
-      strip.bottom + gutter,
-      bounds.right,
-      bounds.bottom,
-    ),
-    Axis.horizontal,
-  );
-
-  final priorityColumns = split(bounds, Axis.horizontal);
-  final left = priorityColumns.first;
-  final cluster = Rect.fromLTRB(
-    left.left,
-    left.bottom - bounds.height / 4,
-    left.right,
-    left.bottom,
-  );
-
-  return {
-    LcdLayout.classic: (
-      result: rows.first,
-      divider: rows.divider,
-      modes: Rect.fromLTWH(
-        rows.second.left,
-        rows.second.top,
-        modeWidth,
-        rows.second.height,
-      ),
-      // Center the lower reading on the same axis as the upper one.
-      input: Rect.fromLTRB(
-        rows.second.left + modeWidth + gutter,
-        rows.second.top,
-        rows.second.right - modeWidth - gutter,
-        rows.second.bottom,
-      ),
-      arrangement: LcdAnnunciatorArrangement.column,
-    ),
-    LcdLayout.sideBySide: (
-      modes: modeColumn,
-      input: bodyColumns.first,
-      divider: bodyColumns.divider,
-      result: bodyColumns.second,
-      arrangement: LcdAnnunciatorArrangement.column,
-    ),
-    LcdLayout.stacked: (
-      modes: modeColumn,
-      result: bodyRows.first,
-      divider: bodyRows.divider,
-      input: bodyRows.second,
-      arrangement: LcdAnnunciatorArrangement.column,
-    ),
-    LcdLayout.annunciatorStrip: (
-      modes: strip,
-      input: stripColumns.first,
-      divider: stripColumns.divider,
-      result: stripColumns.second,
-      arrangement: LcdAnnunciatorArrangement.strip,
-    ),
-    LcdLayout.resultPriority: (
-      input: Rect.fromLTRB(
-        left.left,
-        left.top,
-        left.right,
-        cluster.top - gutter,
-      ),
-      modes: cluster,
-      divider: priorityColumns.divider,
-      result: priorityColumns.second,
-      arrangement: LcdAnnunciatorArrangement.cluster,
-    ),
-  };
 }

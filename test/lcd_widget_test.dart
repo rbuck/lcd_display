@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcd_display/lcd_display.dart';
@@ -286,12 +288,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('stock layouts share margins, gutters and divider guides', (
+  testWidgets('stock layouts share gaps without accumulating padding', (
     tester,
   ) async {
     const input = ValueKey('input');
     const result = ValueKey('result');
-    final canvas = Offset.zero & LcdInstrumentLayout.referenceSize;
     for (final layout in LcdLayout.values) {
       await tester.pumpWidget(
         host(
@@ -300,68 +301,163 @@ void main() {
             annunciators: const [],
             input: const SizedBox(key: input),
             result: const SizedBox(key: result),
+            showSurface: false,
           ),
         ),
       );
-      final origin = tester.getTopLeft(find.byType(LcdCanvas));
-      Rect bounds(Key key) => tester
-          .widget<LcdSlot>(
-            find.byWidgetPredicate((w) => w is LcdSlot && w.child.key == key),
-          )
-          .rect;
-      final i = bounds(input);
-      final r = bounds(result);
-      final d = tester.widget<LcdDivider>(find.byType(LcdDivider)).rect;
-      final mode = tester
-          .widget<LcdSlot>(
-            find.byWidgetPredicate(
-              (w) => w is LcdSlot && w.child is LcdAnnunciatorGroup,
-            ),
-          )
-          .rect;
-      final slots = [i, r, d, mode];
-      for (var index = 0; index < slots.length; index++) {
-        final rect = slots[index];
+      final canvas = tester.getRect(find.byType(LcdCanvas));
+      final i = tester.getRect(find.byKey(input));
+      final r = tester.getRect(find.byKey(result));
+      final d = tester.getRect(find.byType(ColoredBox));
+      final modes = tester.getRect(find.byType(LcdAnnunciatorGroup));
+      // The host fits the reference canvas at half scale.
+      const margin = 12.0;
+      const gap = 12.0;
+      const clearance = 12.0;
+      final usable = canvas.deflate(margin);
+      final regions = [i, r, d, modes];
+      for (var index = 0; index < regions.length; index++) {
+        final rect = regions[index];
         expect(rect.isEmpty, isFalse);
-        expect(rect.left, greaterThanOrEqualTo(canvas.left + 24));
-        expect(rect.top, greaterThanOrEqualTo(canvas.top + 24));
-        expect(rect.right, lessThanOrEqualTo(canvas.right - 24 + 1e-8));
-        expect(rect.bottom, lessThanOrEqualTo(canvas.bottom - 24 + 1e-8));
-        for (final other in slots.skip(index + 1)) {
+        expect(rect.left, greaterThanOrEqualTo(usable.left - 1e-8));
+        expect(rect.top, greaterThanOrEqualTo(usable.top - 1e-8));
+        expect(rect.right, lessThanOrEqualTo(usable.right + 1e-8));
+        expect(rect.bottom, lessThanOrEqualTo(usable.bottom + 1e-8));
+        for (final other in regions.skip(index + 1)) {
           expect(rect.overlaps(other), isFalse, reason: layout.name);
         }
       }
 
       if (layout == LcdLayout.classic || layout == LcdLayout.stacked) {
-        expect(d.height, closeTo(1.4, 1e-8));
-        expect(d.top - r.bottom, closeTo(8, 1e-8));
-        expect(i.top - d.bottom, closeTo(8, 1e-8));
-        expect(i.center.dx, closeTo(r.center.dx, 1e-8));
+        expect(d.height, closeTo(.7, 1e-8));
+        expect(d.top - r.bottom, closeTo(clearance, 1e-8));
+        expect(i.top - d.bottom, closeTo(clearance, 1e-8));
+        expect(canvas.bottom - i.bottom, closeTo(margin, 1e-8));
         expect(i.height, closeTo(r.height, 1e-8));
+        expect(i.left - modes.right, closeTo(gap, 1e-8));
+        if (layout == LcdLayout.stacked) {
+          expect(i.center.dx, closeTo(r.center.dx, 1e-8));
+        }
       } else {
-        expect(d.width, closeTo(1.4, 1e-8));
-        expect(d.left - i.right, closeTo(8, 1e-8));
-        expect(r.left - d.right, closeTo(8, 1e-8));
+        expect(d.width, closeTo(.7, 1e-8));
+        expect(d.left - i.right, closeTo(clearance, 1e-8));
+        expect(r.left - d.right, closeTo(clearance, 1e-8));
+        expect(canvas.right - r.right, closeTo(margin, 1e-8));
         expect(i.width, closeTo(r.width, 1e-8));
+        if (layout == LcdLayout.sideBySide) {
+          expect(i.left - modes.right, closeTo(gap, 1e-8));
+        } else {
+          expect(i.left - canvas.left, closeTo(margin, 1e-8));
+        }
         if (layout == LcdLayout.resultPriority) {
           expect(r.height, greaterThan(i.height));
+          expect(modes.top - i.bottom, closeTo(gap, 1e-8));
+        }
+        if (layout == LcdLayout.annunciatorStrip) {
+          expect(i.top - modes.bottom, closeTo(gap, 1e-8));
         }
       }
-
-      Rect scaled(Rect rect) =>
-          (origin + rect.topLeft * .5) &
-          Size(rect.width * .5, rect.height * .5);
-      // Fractional construction coordinates can accumulate tiny roundoff.
-      for (final (key, expected) in [(input, i), (result, r)]) {
-        final actual = tester.getRect(find.byKey(key));
-        final target = scaled(expected);
-        expect(actual.left, closeTo(target.left, 1e-8));
-        expect(actual.top, closeTo(target.top, 1e-8));
-        expect(actual.width, closeTo(target.width, 1e-8));
-        expect(actual.height, closeTo(target.height, 1e-8));
-      }
-      expect(find.byType(LcdSurface), findsOneWidget);
       expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('linear tracks distinguish shared gaps and divider clearance', (
+    tester,
+  ) async {
+    const a = ValueKey('a');
+    const b = ValueKey('b');
+    const c = ValueKey('c');
+    for (final axis in Axis.values) {
+      await tester.pumpWidget(
+        host(
+          LcdLinearLayout(
+            axis: axis,
+            gap: 10,
+            dividerClearance: 7,
+            dividerThickness: 2,
+            tracks: const [
+              LcdTrack.fixed(extent: 30, child: SizedBox(key: a)),
+              LcdTrack.flex(child: SizedBox(key: b)),
+              LcdTrack.divider(),
+              LcdTrack.flex(weight: 2, child: SizedBox(key: c)),
+            ],
+          ),
+        ),
+      );
+      final first = tester.getRect(find.byKey(a));
+      final second = tester.getRect(find.byKey(b));
+      final third = tester.getRect(find.byKey(c));
+      final rule = tester.getRect(find.byType(ColoredBox));
+      double start(Rect rect) => axis == Axis.horizontal ? rect.left : rect.top;
+      double end(Rect rect) =>
+          axis == Axis.horizontal ? rect.right : rect.bottom;
+      double extent(Rect rect) => end(rect) - start(rect);
+      expect(extent(first), closeTo(30, 1e-8));
+      expect(start(second) - end(first), closeTo(10, 1e-8));
+      expect(start(rule) - end(second), closeTo(7, 1e-8));
+      expect(start(third) - end(rule), closeTo(7, 1e-8));
+      expect(extent(rule), closeTo(2, 1e-8));
+      expect(extent(third), closeTo(2 * extent(second), 1e-8));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('slot padding is separate from parent-owned gaps', (
+    tester,
+  ) async {
+    const a = ValueKey('a');
+    const b = ValueKey('b');
+    await tester.pumpWidget(
+      host(
+        const LcdRow(
+          gap: 10,
+          tracks: [
+            LcdTrack.flex(
+              padding: EdgeInsets.all(5),
+              child: SizedBox(key: a),
+            ),
+            LcdTrack.flex(child: SizedBox(key: b)),
+          ],
+        ),
+      ),
+    );
+    final first = tester.getRect(find.byKey(a));
+    final second = tester.getRect(find.byKey(b));
+    expect(second.left - first.right, closeTo(15, 1e-8));
+    expect(second.width - first.width, closeTo(10, 1e-8));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('readout and unit are centered within their allocated region', (
+    tester,
+  ) async {
+    const input = ValueKey('input');
+    for (final layout in LcdLayout.values) {
+      await tester.pumpWidget(
+        host(
+          LcdInstrumentLayout(
+            layout: layout,
+            annunciators: const [],
+            input: const LcdReadout(
+              key: input,
+              value: '500',
+              referenceText: '888',
+              unit: 'mm',
+              font: LcdFonts.flash,
+            ),
+            result: const LcdReadout(value: '13', secondary: '+0.3'),
+          ),
+        ),
+      );
+      final region = tester.getRect(find.byKey(input));
+      final digits = tester.getRect(readout('500'));
+      final unit = tester.getCenter(find.text('mm'));
+      final unitHeight = math.min(16.0, region.height * .15);
+      final groupBottom = unit.dy + unitHeight / 2;
+      expect(digits.center.dx, closeTo(region.center.dx, 1e-8));
+      expect(unit.dx, closeTo(region.center.dx, 1e-8));
+      expect((digits.top + groupBottom) / 2, closeTo(region.center.dy, 1e-8));
+      expect(tester.takeException(), isNull, reason: layout.name);
     }
   });
 
